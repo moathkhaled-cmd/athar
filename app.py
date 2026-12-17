@@ -1,0 +1,313 @@
+"""Run with python app.py, then visit http://127.0.0.1:5050."""
+from pathlib import Path
+import os
+import secrets
+import sqlite3
+import sys
+from datetime import datetime
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "vendor"))
+from flask import Flask, abort, flash, g, redirect, render_template, request, session
+from werkzeug.security import check_password_hash, generate_password_hash
+from database.demo import book_drive, cancel_booking, fulfill_request, receive_offer, write_transaction
+
+app = Flask(__name__)
+app.secret_key = secrets.token_hex(32)
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=100_000)
+DB = Path(os.getenv("ATHAR_DB", ROOT / "athar.sqlite3"))
+
+
+def connect():
+    db = sqlite3.connect(DB, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys = ON")
+    return db
+
+
+def initialize():
+    db = connect()
+    try:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='users'").fetchone():
+            return
+        scripts = [ (ROOT / "database" / file).read_text(encoding="utf8")
+                    for file in ("schema.sql", "reports.sql", "sample.sql") ]
+        db.executescript("BEGIN IMMEDIATE;\n" + "\n".join(scripts))
+        db.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        for user in db.execute("SELECT id FROM users").fetchall():
+            db.execute("UPDATE users SET password_hash=? WHERE id=?",
+                       (generate_password_hash("SchoolKit25"), user["id"]))
+        db.commit()
+    finally:
+        db.close()
+
+
+def rows(sql, *args):
+    return g.db.execute(sql, args).fetchall()
+
+
+@app.before_request
+def load_account():
+    if request.endpoint == "static":
+        return
+    g.db = connect()
+    g.user = g.db.execute("""SELECT u.id,u.name,u.organization_id,o.kind,o.name AS organization
+                            FROM users u LEFT JOIN organizations o ON o.id=u.organization_id
+                            WHERE u.id=?""", (session.get("user"),)).fetchone()
+    g.token = session.setdefault("token", secrets.token_hex(24))
+    if request.method == "POST" and request.form.get("token") != g.token:
+        abort(400, "Please refresh this page and try again.")
+
+
+@app.teardown_request
+def close_connection(error):
+    if "db" in g:
+        g.db.close()
+
+
+@app.after_request
+def private_pages(response):
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def field(name):
+    value = request.form.get(name, "").strip()
+    if not value or len(value) > 100:
+        raise ValueError("Please complete each field in 100 characters or fewer.")
+    return value
+
+
+def number(name, minimum=1):
+    value = field(name)
+    if not value.isdecimal() or not minimum <= int(value) <= 100000:
+        raise ValueError(f"Choose a whole number from {minimum} to 100000.")
+    return int(value)
+
+
+def done(message, path):
+    flash(message)
+    return redirect(path, 303)
+
+
+@app.errorhandler(ValueError)
+def invalid(error):
+    flash(str(error), "error")
+    if request.path in ("/signin", "/register", "/help"):
+        return redirect(request.full_path, 303)
+    return redirect("/manage" if g.user and g.user["kind"] else "/", 303)
+
+
+@app.route("/<mode>", methods=["GET", "POST"])
+def account(mode):
+    if mode not in ("signin", "register"):
+        abort(404)
+    next_page = request.args.get("next", "/")
+    if next_page not in ("/help", "/activity", "/", "/#needs"):
+        next_page = "/"
+    if request.method == "GET":
+        return render_template("account.html", mode=mode, next_page=next_page)
+    email = field("email").lower()
+    password = request.form.get("password", "")
+    if mode == "register":
+        if len(password) < 8 or "@" not in email:
+            raise ValueError("Use an email address and at least eight password characters.")
+        try:
+            g.db.execute("INSERT INTO users(name,email,password_hash) VALUES (?,?,?)",
+                         (field("name"), email, generate_password_hash(password)))
+        except sqlite3.IntegrityError:
+            raise ValueError("This email is already registered. Sign in to continue.")
+    user = g.db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    if not user or not check_password_hash(user["password_hash"], password):
+        raise ValueError("Check your email and password.")
+    session.clear()
+    session["user"] = user["id"]
+    return redirect("/manage" if user["organization_id"] else next_page, 303)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect("/")
+
+
+POSTS = """SELECT p.*,o.name AS organization,i.name AS item,i.category,i.unit,
+           a.still_needed,d.places_left,d.attended
+           FROM posts p JOIN organizations o ON o.id=p.organization_id
+           LEFT JOIN items i ON i.id=p.item_id
+           LEFT JOIN appeal_balance a ON a.post_id=p.id
+           LEFT JOIN drive_places d ON d.post_id=p.id """
+
+
+@app.get("/")
+def home():
+    posts = rows(POSTS + "WHERE p.closed=0 ORDER BY p.id")
+    bookings = set()
+    if g.user:
+        bookings = {r[0] for r in rows("SELECT post_id FROM responses WHERE user_id=? AND status='booked'", g.user["id"])}
+    return render_template("home.html", posts=posts, bookings=bookings)
+
+
+@app.route("/help", methods=["GET", "POST"])
+def help_form():
+    if not g.user:
+        return redirect("/signin?next=/help")
+    if g.user["kind"]:
+        return redirect("/manage")
+    if request.method == "POST":
+        result = g.db.execute("""INSERT INTO help_requests(user_id,kit_id,quantity)
+                                 SELECT ?,id,? FROM kits WHERE id=? AND active=1""",
+                              (g.user["id"], number("quantity"), number("kit")))
+        if not result.rowcount:
+            raise ValueError("Choose an available kit.")
+        return done("Your request was sent privately to the charity.", "/activity")
+    kits = rows("""SELECT k.*,o.name AS charity,group_concat(kr.quantity_per_kit || ' × ' || i.name, ', ') AS contents
+                   FROM kits k JOIN organizations o ON k.organization_id=o.id
+                   JOIN kit_requirements kr ON kr.kit_id=k.id JOIN items i ON i.id=kr.item_id
+                   WHERE k.active=1 GROUP BY k.id""")
+    return render_template("help.html", kits=kits)
+
+
+@app.post("/respond/<int:post>")
+def respond(post):
+    if not g.user:
+        return redirect("/signin?next=/%23needs")
+    if g.user["kind"]:
+        abort(403)
+    user = g.user["id"]
+    action = field("action")
+    if action == "offer":
+        quantity = number("quantity")
+        result = g.db.execute("""INSERT INTO responses(post_id,user_id,status,offered_quantity)
+                                 SELECT p.id,?,'offered',? FROM posts p JOIN appeal_balance a ON a.post_id=p.id
+                                 WHERE p.id=? AND p.closed=0 AND a.still_needed>=?""",
+                              (user, quantity, post, quantity))
+        if not result.rowcount:
+            raise ValueError("Check the remaining quantity on this appeal.")
+        return done("Offer sent. The charity will confirm the delivery.", "/activity")
+    if action == "book" and book_drive(g.db, post, user):
+        return done("Your place is reserved.", "/activity")
+    if action == "cancel" and cancel_booking(g.db, post, user):
+        return done("Booking cancelled. Your place is available again.", "/activity")
+    raise ValueError("This booking is unavailable. Check your activity.")
+
+
+REQUESTS = """SELECT h.*,u.name AS person,k.name AS kit,o.name AS charity
+              FROM help_requests h JOIN users u ON u.id=h.user_id
+              JOIN kits k ON k.id=h.kit_id JOIN organizations o ON k.organization_id=o.id """
+RESPONSES = """SELECT r.*,p.title,p.closed,p.venue,p.drive_at,u.name AS person
+               FROM responses r JOIN users u ON u.id=r.user_id JOIN posts p ON p.id=r.post_id """
+
+
+@app.get("/activity")
+def activity():
+    if not g.user:
+        return redirect("/signin?next=/activity")
+    if g.user["kind"]:
+        return redirect("/manage")
+    return render_template("activity.html",
+        requests=rows(REQUESTS + "WHERE h.user_id=? ORDER BY h.id DESC", g.user["id"]),
+        responses=rows(RESPONSES + "WHERE r.user_id=? ORDER BY r.id DESC", g.user["id"]))
+
+
+@app.route("/manage", methods=["GET", "POST"])
+def manage():
+    if not g.user or not g.user["kind"]:
+        abort(403)
+    org = g.user["organization_id"]
+    if request.method == "POST":
+        action = field("action")
+        if action == "close":
+            result = g.db.execute("UPDATE posts SET closed=1 WHERE id=? AND organization_id=? AND closed=0",
+                                  (number("id"), org))
+            if not result.rowcount:
+                abort(403)
+            return done("Post closed.", "/manage")
+        if g.user["kind"] == "hospital":
+            return hospital_action(action, org)
+        return charity_action(action, org)
+    return render_template("manage.html",
+        posts=rows(POSTS + "WHERE p.organization_id=? ORDER BY p.id DESC", org),
+        offers=rows(RESPONSES + "WHERE p.organization_id=? ORDER BY r.id DESC", org),
+        requests=rows(REQUESTS + "WHERE k.organization_id=? ORDER BY h.id DESC", org),
+        kits=rows("""SELECT k.*,c.kits_available FROM kits k JOIN kit_capacity c ON k.id=c.kit_id
+                     WHERE k.organization_id=? AND k.active=1""", org),
+        items=rows("""SELECT i.*,coalesce(s.available,0) AS available FROM items i
+                      LEFT JOIN item_stock s ON s.item_id=i.id AND s.organization_id=?""", org))
+
+
+def hospital_action(action, org):
+    if action == "drive":
+        try:
+            date = datetime.fromisoformat(field("date"))
+        except ValueError:
+            raise ValueError("Choose a date and time.")
+        g.db.execute("""INSERT INTO posts(organization_id,title,kind,booking_limit,venue,drive_at)
+                        VALUES (?,?,'blood_drive',?,?,?)""",
+                     (org, field("title"), number("limit"), field("venue"), date.strftime("%Y-%m-%d %H:%M")))
+        return done("Blood drive published.", "/manage")
+    if action == "attend":
+        result = g.db.execute("""UPDATE responses SET attended_at=CURRENT_TIMESTAMP
+                                 WHERE id=? AND status='booked' AND attended_at IS NULL
+                                 AND post_id IN (SELECT id FROM posts WHERE organization_id=?)""",
+                              (number("id"), org))
+    elif action == "total":
+        total = number("total", 0)
+        result = g.db.execute("""UPDATE posts SET confirmed_donation_count=?
+                                 WHERE id=? AND organization_id=? AND closed=1
+                                 AND ? <= (SELECT attended FROM drive_places WHERE post_id=posts.id)""",
+                              (total, number("id"), org, total))
+    else:
+        abort(403)
+    if not result.rowcount:
+        raise ValueError("Check attendance and the drive status before saving.")
+    return done("Drive records updated.", "/manage")
+
+
+def charity_action(action, org):
+    if action == "item":
+        g.db.execute("INSERT INTO items(name,category,unit) VALUES (?,?,?)",
+                     (field("name"), field("category"), field("unit")))
+        return done("Supply added to the catalog.", "/manage")
+    if action == "appeal":
+        result = g.db.execute("""INSERT INTO posts(organization_id,title,kind,item_id,target_quantity)
+                                 SELECT ?,?,'goods',id,? FROM items WHERE id=?""",
+                              (org, field("title"), number("quantity"), number("item")))
+        if not result.rowcount:
+            raise ValueError("Choose an item from the catalog.")
+        return done("Appeal published.", "/manage")
+    if action == "kit":
+        with write_transaction(g.db):
+            kit = g.db.execute("INSERT INTO kits(organization_id,name) VALUES (?,?)",
+                               (org, field("name"))).lastrowid
+            contents = []
+            for item in rows("SELECT id FROM items"):
+                key = f"item_{item['id']}"
+                if request.form.get(key):
+                    contents.append((kit, item["id"], number(key)))
+            if not contents:
+                raise ValueError("Enter a quantity for at least one item.")
+            g.db.executemany("INSERT INTO kit_requirements VALUES (?,?,?)", contents)
+        return done("Kit added to the request form.", "/manage")
+    record = number("id")
+    if action == "retire":
+        result = g.db.execute("UPDATE kits SET active=0 WHERE id=? AND organization_id=?", (record, org))
+        if result.rowcount:
+            return done("Kit retired. Existing requests keep their contents.", "/manage")
+    if action == "receive" and receive_offer(g.db, record, g.user["id"], number("quantity")):
+        return done("Delivery recorded and offer closed.", "/manage")
+    if action == "fulfill" and fulfill_request(g.db, record, g.user["id"]):
+        return done("Handover recorded. Stock updated.", "/manage")
+    if action in ("approve", "decline"):
+        result = g.db.execute("""UPDATE help_requests SET status=? WHERE id=? AND status='pending'
+                                 AND kit_id IN (SELECT id FROM kits WHERE organization_id=?)""",
+                              ("approved" if action == "approve" else "declined", record, org))
+        if result.rowcount:
+            return done("Request updated.", "/manage")
+    raise ValueError("Check the record status, available stock and quantity.")
+
+
+initialize()
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5050)

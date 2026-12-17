@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Manage{% endblock %}
+{% block body %}
+{% macro fields(id=0) %}{{ token() }}<input type="hidden" name="id" value="{{ id }}">{% endmacro %}
+{% macro submit(action,label) %}<button name="action" value="{{ action }}">{{ label }}</button>{% endmacro %}
+{% macro num(name,label,min=1) %}<label>{{ label }}<input name="{{ name }}" type="number" min="{{ min }}" max="100000" required></label>{% endmacro %}
+{% set charity = g.user.kind=='charity' %}
+<section class="page"><h2>{{ g.user.organization }}</h2>
+{% if charity %}
+<section class="panel"><h3>Kit capacity</h3>
+{% for k in kits %}<div class="row"><strong>{{ k.name }}</strong><b>{{ k.kits_available }} available</b><form method="post">{{ fields(k.id) }}{{ submit('retire','Retire kit') }}</form></div>{% endfor %}
+<details><summary>Stock by item</summary>{% for i in items %}<div class="row">{{ i.name }} <span>{{ i.available }} {{ i.unit }}</span></div>{% endfor %}</details>
+</section>
+<section class="panel"><h3>Manage supplies</h3>
+<details><summary>Publish an appeal</summary><form method="post">{{ fields() }}<label>Title<input name="title" required></label>
+<label>Item<select name="item">{% for i in items %}<option value="{{ i.id }}">{{ i.name }} · {{ i.unit }}</option>{% endfor %}</select></label>
+{{ num('quantity','Quantity needed') }}{{ submit('appeal','Publish appeal') }}</form></details>
+<details><summary>Add a supply type</summary><form method="post">{{ fields() }}
+<label>Item name<input name="name" required></label><label>Category<input name="category" required></label><label>Counting unit<input name="unit" placeholder="pieces" required></label>{{ submit('item','Save item') }}</form></details>
+<details><summary>Create a kit</summary><form method="post">{{ fields() }}<label>Kit name<input name="name" required></label>
+<p>Enter quantities for the items in one kit. Leave other fields blank.</p>
+{% for i in items %}<label>{{ i.name }}<input type="number" name="item_{{ i.id }}" min="1"></label>{% endfor %}{{ submit('kit','Create kit') }}</form></details></section>
+<section class="panel"><h3>Private requests</h3>
+{% for r in requests %}<div class="row">{{ r.person }} · {{ r.quantity }} × {{ r.kit }} · {{ r.status }}
+<form method="post" class="actions">{{ fields(r.id) }}
+{% if r.status=='pending' %}{{ submit('approve','Approve') }}{{ submit('decline','Decline') }}
+{% elif r.status=='approved' %}{{ submit('fulfill','Confirm handover') }}{% endif %}</form></div>
+{% else %}<p>No requests yet.</p>{% endfor %}</section>
+{% else %}
+<section class="panel"><h3>New blood drive</h3><form method="post">{{ fields() }}<label>Title<input name="title" required></label><label>Venue<input name="venue" required></label>
+<label>Date and time<input type="datetime-local" name="date" required></label>{{ num('limit','Places') }}{{ submit('drive','Publish drive') }}</form></section>
+{% endif %}
+<section class="panel"><h3>{{ 'Donation offers' if charity else 'Registrations' }}</h3>
+{% for r in offers %}<div class="row"><span>{{ r.person }} · {{ r.title }}</span>
+{% if r.status=='offered' %}<form method="post" class="receipt">{{ fields(r.id) }}
+<label>Received out of {{ r.offered_quantity }} offered<input type="number" min="1" max="{{ r.offered_quantity }}" name="quantity" value="{{ r.offered_quantity }}" required></label>
+<output aria-live="polite"></output>{{ submit('receive','Record delivery and close offer') }}</form>
+{% elif r.status=='booked' and not r.attended_at %}<form method="post">{{ fields(r.id) }}{{ submit('attend','Mark attended') }}</form>
+{% else %}<strong>{{ 'Attended' if r.attended_at else r.status|capitalize }} {{ r.received_quantity or '' }}</strong>{% endif %}</div>
+{% else %}<p>No responses yet.</p>{% endfor %}</section>
+<section class="panel"><h3>{{ 'Appeals' if charity else 'Blood drives' }}</h3>
+{% for p in posts %}<div class="row"><div><strong>{{ p.title }}</strong> · {{ 'Closed' if p.closed else 'Open' }}
+{% if charity %}<p>{{ p.still_needed }} of {{ p.target_quantity }} outstanding</p>
+{% else %}<p>{{ p.drive_at }} · {{ p.venue }}<br>{{ p.booking_limit-p.places_left }} registered · {{ p.attended }} attended · {{ p.confirmed_donation_count if p.confirmed_donation_count!=none else 'Pending' }} confirmed donations</p>{% endif %}</div>
+{% if not p.closed %}<form method="post">{{ fields(p.id) }}{{ submit('close','Close post') }}</form>
+{% elif not charity %}<form method="post">{{ fields(p.id) }}{{ num('total','Confirmed donations',0) }}{{ submit('total','Save total') }}</form>{% endif %}</div>
+{% else %}<p>No posts yet.</p>{% endfor %}</section></section>
+{% endblock %}

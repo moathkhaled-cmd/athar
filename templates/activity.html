@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}My activity{% endblock %}
+{% block body %}<section class="page"><h2>My Activity</h2>
+<section class="panel"><h3>Private requests</h3>
+{% for r in requests %}<div class="row"><span>{{ r.charity }} · {{ r.quantity }} × {{ r.kit }}</span><b>{{ r.status|capitalize }}{{ ' · stock checked at pickup' if r.status=='approved' }}</b></div>{% else %}<a href="/help">Request help</a>{% endfor %}</section>
+<section class="panel"><h3>Offers and bookings</h3>
+{% for r in responses %}<div class="row"><span>{{ r.title }}{% if r.drive_at %} · {{ r.drive_at }} · {{ r.venue }}{% endif %}</span>
+<b>{% if r.offered_quantity %}Offered {{ r.offered_quantity }} · {{ ('Received ' ~ r.received_quantity) if r.received_quantity else 'Awaiting delivery' }}
+{% else %}{{ 'Attended' if r.attended_at else r.status|capitalize }}{% endif %}</b>
+{% if r.status=='booked' and not r.closed and not r.attended_at %}<form method="post" action="/respond/{{ r.post_id }}">{{ token() }}<button class="secondary" name="action" value="cancel">Cancel booking</button></form>{% endif %}</div>{% else %}<a href="/#needs">Browse open needs</a>{% endfor %}</section></section>{% endblock %}

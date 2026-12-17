@@ -1,0 +1,62 @@
+const worker = new Worker("worker.js");
+const view = document.getElementById("view");
+const role = document.getElementById("role");
+const guide = document.getElementById("guide");
+let page = "/";
+let anchor = "";
+
+function navigate(path, fields, account) {
+  const url = new URL(path, location.origin);
+  anchor = url.hash;
+  role.disabled = true;
+  view.inert = true;
+  view.setAttribute("aria-busy", "true");
+  worker.postMessage({path: url.pathname + url.search, fields, method: fields ? "POST" : "GET", role: account});
+}
+
+function failed() {
+  view.inert = false;
+  view.setAttribute("aria-busy", "false");
+  view.innerHTML = '<section class="panel narrow"><h2>Session unavailable</h2><p>Check your connection and reload to retry. The browser needs access to jsDelivr.</p><a href="https://github.com/moathkhaled-cmd/athar">Open the local setup guide</a></section>';
+}
+worker.onerror = failed;
+worker.onmessage = ({data}) => {
+  if (data.error) return failed();
+  page = data.path;
+  role.value = data.role;
+  role.disabled = false;
+  const doc = new DOMParser().parseFromString(data.html.replaceAll('src="/static/', 'src="static/'), "text/html");
+  document.title = doc.title;
+  view.replaceChildren(...doc.body.childNodes);
+  view.inert = false;
+  view.setAttribute("aria-busy", "false");
+  const script = document.createElement("script");
+  script.src = "static/app.js";
+  view.append(script);
+  if (anchor === "#needs" && document.getElementById("needs")) {
+    document.getElementById("needs").scrollIntoView();
+  } else {
+    window.scrollTo(0, 0);
+  }
+};
+
+view.addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (!link) return;
+  event.preventDefault();
+  navigate(link.getAttribute("href"));
+});
+view.addEventListener("submit", event => {
+  event.preventDefault();
+  const form = event.target;
+  const data = new FormData(form, event.submitter);
+  form.closest("dialog")?.close();
+  navigate(form.getAttribute("action") || page, Object.fromEntries(data));
+});
+role.onchange = () => navigate(["Hospital","Charity","Westside"].includes(role.value) ? "/manage" : role.value === "Noor" ? "/activity" : "/", null, role.value);
+document.getElementById("reset").onclick = () => {
+  if (confirm("Start a fresh demo and discard this tab’s changes?")) location.reload();
+};
+document.getElementById("tips").onclick = () => guide.showModal();
+document.getElementById("close").onclick = () => guide.close();
+navigate("/", null, "Sami");

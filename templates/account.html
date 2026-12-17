@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% set signup = mode=='register' %}
+{% block title %}Account{% endblock %}
+{% block body %}<section class="panel narrow"><h2>{{ 'Create an account' if signup else 'Sign in' }}</h2>
+<form method="post">{{ token() }}
+{% if signup %}<label>Name<input name="name" maxlength="100" autocomplete="name" required></label>{% endif %}
+<label>Email<input name="email" type="email" autocomplete="email" required></label>
+<label>Password<input name="password" type="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}" required minlength="8" placeholder="At least 8 characters"></label>
+<button>{{ 'Create account' if signup else 'Sign in' }}</button></form>
+<p><a href="/{{ 'signin' if signup else 'register' }}?next={{ next_page|urlencode }}">{{ 'Sign in instead' if signup else 'Create a member account' }}</a></p></section>{% endblock %}

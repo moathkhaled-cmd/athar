@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test ATHAR · Community donations</title>
+<link rel="stylesheet" href="static/icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="static/style.css">
+<style>
+#tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#e5efdf;color:#213927;padding:10px 3%;font-size:14px}
+#tools select,#tools button{width:auto;padding:6px 12px;font-size:14px}
+#tools label{display:flex;align-items:center;gap:8px;margin:0}
+#tools span{margin-right:auto}
+#tools summary{font-size:14px}
+#tools details{padding:0;border:0}
+#loading{padding:7vh 5vw;max-width:660px;margin:auto}
+#loading img{width:100%;border-radius:18px;margin-bottom:22px}
+#loading progress{width:100%}
+#view[aria-busy=true]{opacity:.65}
+</style>
+<script src="demo.js" defer></script>
+</head>
+<body>
+<div id="tools">
+<strong>ATHAR demo</strong><span>Fictional data · Refresh to start over</span>
+<label>Try as <select id="role" disabled>
+<option value="">Visitor</option><option value="Sami" selected>Sami · Donor</option><option value="Noor">Noor · Requester</option><option value="Charity">Charity</option><option value="Hospital">Hospital</option><option value="Westside">Second charity</option>
+</select></label>
+<button id="tips" class="secondary">Test guide</button>
+<button id="reset">Reset demo</button>
+</div>
+<dialog id="guide"><button class="x" id="close" aria-label="Close">×</button>
+<h2>Try a donation</h2>
+<ol><li>As Sami, offer 25 pencil cases and reserve a blood drive place.</li>
+<li>Switch to Charity. Confirm 15 cases arrived. The charity can now prepare 60 kits.</li>
+<li>Approve Noor’s request and confirm the handover. Capacity falls to 59.</li>
+<li>Switch to Noor to see her request in My Activity. Switch to Hospital to see Sami’s booking.</li></ol>
+<p>Only this tab holds your changes. Use fictional information throughout.</p></dialog>
+<div id="view"><section id="loading"><img src="static/hero.png" alt="Volunteers sorting supplies">
+<h2>Preparing your test session</h2><p>Loading Python and a fresh SQLite database in this tab. The first visit may take a moment.</p>
+<progress aria-label="Loading"></progress></section></div>
+</body></html>
