@@ -6,6 +6,7 @@
 <title>{% block title %}Community needs{% endblock %} · ATHAR</title>
 <link rel="stylesheet" href="/static/icons/bootstrap-icons.min.css">
 <link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/language.js"></script>
 <script defer src="/static/app.js"></script>
 </head>
 <body>
@@ -21,6 +22,7 @@
 {% else %}<button data-open="how">How It Works</button>{% endif %}
 </div>
 <div class="account">
+<button id="language" class="outline" type="button" lang="ar" translate="no">العربية</button>
 {% if g.user %}
 <a id="bell" href="/notifications" aria-label="Notifications, {{ g.alerts.unread }} unread" data-latest="{{ g.alerts.latest }}" data-unread="{{ g.alerts.unread }}" data-page="{{ request.path }}">
 <i class="bi bi-bell"></i><span {% if not g.alerts.unread %}hidden{% endif %}>{{ g.alerts.unread }}</span></a>

@@ -160,3 +160,20 @@ donated = dashboard(admin, 'overview', updated['version'])
 assert '5 of 6 received' in donated['dashboard'] and '--share:83%' in donated['dashboard']
 assert 'DON-0006' in dashboard(admin, 'orders')['dashboard']
 print('Live dashboard figures, charts, lists and access checks passed')
+
+# A hospital is a separate organization. Staff can only manage their own drives.
+assert b'Add hospital' in admin.get('/admin?tab=organizations').data
+hospital_name = 'مستشفى الأمل'
+created = send(admin, '/admin', action='hospital', name=hospital_name)
+assert hospital_name.encode() in created and b'New blood drive' in created
+assert b'Create a kit' not in created
+rejected(admin, '/admin', action='hospital', name=hospital_name)
+send(admin, '/manage?org=5', action='drive', title='Hope drive', venue='Main hall',
+     date='2030-12-31T09:00', limit=12)
+assert b'Hope drive' in sami.get('/give').data
+assert b'Hope drive' not in login('hospital').get('/manage?org=5').data
+assert b'Add hospital' not in sami.get('/').data
+from guide import answer, GUIDE
+assert answer('تتبع طلبي') == GUIDE[0][1]
+assert answer('حجز موعد للتبرع بالدم') == GUIDE[3][1]
+print('Hospital creation, staff separation and Arabic questions passed')

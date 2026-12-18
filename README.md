@@ -92,3 +92,9 @@ SQLite triggers in notifications.py save alerts for the member, assigned organiz
 The static browser demo uses a separate database per tab. Switch roles within the same demo tab to see saved alerts. Cross-browser updates need the shared Flask server.
 
 On the shared Flask server, the admin Overview, Requests and Orders tabs check for changes every four seconds while visible. The Live badge changes to Reconnecting if a check fails. New offers count toward donation orders immediately. Items collected increases only when staff confirm receipt. The percentage is received orders divided by all goods orders, including opening stock.
+
+## Hospitals and Arabic
+
+Use Dashboard → Add hospital to create an organization for blood drives. Enter the name and select Create hospital. Publish a drive with a title, venue, date, time and number of places. Use Users → Manage to assign an account to that hospital. Staff can manage their assigned hospital only.
+
+Use العربية or English in the header. The browser remembers the language on this site. The switch preserves unfinished form values. Arabic uses right-to-left navigation and forms. Contact numbers and email inputs retain left-to-right entry. The local guide recognizes Arabic terms for tracking, donations, blood drives and account help.

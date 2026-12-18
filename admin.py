@@ -118,15 +118,19 @@ def admin_panel():
                          AND blocked=0 AND session_version=?""",
                          (g.user["id"],g.user["session_version"])).fetchone():
                     abort(403)
-                if action == "charity":
+                if action in ("charity", "hospital"):
                     name = field("name")
                     if not 2 <= len(name) <= 100:
-                        raise ValueError("Enter the charity name.")
+                        raise ValueError("Enter an organization name between 2 and 100 characters.")
                     if g.db.execute("SELECT 1 FROM organizations WHERE lower(name)=lower(?)",(name,)).fetchone():
                         raise ValueError("An organization already has that name.")
-                    org = g.db.execute("INSERT INTO organizations(name,kind) VALUES (?,'charity')",(name,)).lastrowid
-                    target = f"/manage?org={org}&newkit=1#supplies"
-                    message = "Charity created. Open Create a kit to choose supplies."
+                    org = g.db.execute("INSERT INTO organizations(name,kind) VALUES (?,?)",(name, action)).lastrowid
+                    target = f"/manage?org={org}"
+                    if action == "hospital":
+                        message = "Hospital created. Publish a blood drive here or assign staff in Users."
+                    else:
+                        target += "&newkit=1#supplies"
+                        message = "Charity created. Open Create a kit to choose supplies."
                 else:
                     message = update_user(action)
                     if request.form.get("id",type=int)==g.user["id"]:
@@ -134,7 +138,7 @@ def admin_panel():
             flash(message)
         except ValueError as error:
             flash(str(error),"error")
-            target = "/admin?tab=organizations" if action=="charity" else target
+            target = "/admin?tab=organizations" if action in ("hospital","charity") else target
         return redirect(target,303)
 
     tab = request.args.get("tab","overview")

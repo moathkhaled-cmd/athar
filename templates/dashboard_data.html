@@ -11,7 +11,7 @@
 {% if not is_order %}<div class="review-row" id="request-{{ r.id }}" data-search>{% endif %}
 <a class="task" href="/manage?org={{ r.organization_id }}#{{ category }}-{{ r.id }}" {% if is_order %}id="order-{{ r.id }}" data-search{% endif %}>
 <i class="bi bi-{{ 'heart-pulse' if r.kind=='blood_drive' else ('box-seam' if is_order else 'inbox') }}"></i>
-<div><strong>{{ r.item }}</strong><small>{{ ('DRV' if r.kind=='blood_drive' else 'DON') if is_order else 'REQ' }}-{{ '%04d'|format(r.id) }} · {{ r.name }} · {{ r.organization }}</small></div>
+<div><strong>{{ r.item }}</strong><small>{{ ('DRV' if r.kind=='blood_drive' else 'DON') if is_order else 'REQ' }}-{{ '%04d'|format(r.id) }} · <bdi translate="no">{{ r.name }}</bdi> · {{ r.organization }}</small></div>
 <span>× {{ r.quantity }}</span><span class="pill {{ r.stage|replace(' ','-') }}">{{ r.stage|capitalize }}</span><i class="bi bi-chevron-right"></i></a>
 {% if not is_order %}{{ actions(r,r.organization_id,tab) }}</div>{% endif %}
 {% else %}<p>Nothing to review.</p>{% endfor %}

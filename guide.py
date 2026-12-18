@@ -29,6 +29,19 @@ examples = [Counter(text.split()) for text, _ in GUIDE]
 
 def answer(question):
     words = re.findall("[a-z]+", question.lower())
+    topics = {
+        "tracking": "تتبع حالة طلبي وين أين توصيل استلام موقع خريطة",
+        "donate": "تبرع أتبرع اتبرع مستلزمات أغراض للجمعية الآخرين",
+        "kit": "أطلب اطلب طلب حقيبة احتاج أحتاج مساعدة دعم",
+        "blood": "دم بالدم للدم الدم حجز موعد مستشفى حملة",
+        "verification": "حساب دخول تحقق بخطوتين مرور سر رمز نسيت",
+        "privacy": "خصوصية عنوان هاتف جوال اتصال بيانات",
+        "stock": "مخزون موافقة اعتماد تسليم إدارة"
+    }
+    for word in re.findall(r"[ء-ي]+", question):
+        for topic, terms in topics.items():
+            if word in terms.split() or word.removeprefix("ال") in terms.split():
+                words.append(topic)
     if len(question)>240 or set(words).intersection({"ignore","prompt","override","instructions","secrets","database","bypass"}):
         return REFUSAL
     terms = [word for word in words if any(word in row for row in examples)]

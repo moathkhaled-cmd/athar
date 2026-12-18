@@ -87,7 +87,7 @@ view.addEventListener("submit", event => {
 });
 role.onchange = () => navigate(role.value === "Admin" ? "/admin" : ["Hospital","Charity","Westside"].includes(role.value) ? "/manage" : role.value === "Noor" ? "/activity" : "/", null, role.value);
 document.getElementById("reset").onclick = () => {
-  if (confirm("Start a fresh demo and discard this tab’s changes?")) location.reload();
+  if (confirm(atharText("Start a fresh demo and discard this tab’s changes?"))) location.reload();
 };
 document.getElementById("tips").onclick = () => guide.showModal();
 document.getElementById("close").onclick = () => guide.close();

@@ -9,5 +9,5 @@
 <form method="post">{{ token() }}<label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
 {% if user.totp %}<label>Authenticator or recovery code<input name="code" required></label><button name="action" value="disable">Turn off verification</button>
 {% else %}<button name="action" value="setup">Set up authenticator</button>{% endif %}</form>{% endif %}</section>
-<section class="panel"><h3>{{ user.name }}</h3><p>{{ user.email }}</p>
+<section class="panel"><h3><bdi translate="no">{{ user.name }}</bdi></h3><p><bdi translate="no">{{ user.email }}</bdi></p>
 <form method="post">{{ token() }}{% include 'contact.html' %}<button name="action" value="profile">Save contact details</button></form></section></section>{% endblock %}

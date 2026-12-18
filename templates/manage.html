@@ -5,7 +5,7 @@
 {% macro submit(action,label) %}<button name="action" value="{{ action }}">{{ label }}</button>{% endmacro %}
 {% macro num(name,label,min=1) %}<label>{{ label }}<input name="{{ name }}" type="number" min="{{ min }}" max="100000" required></label>{% endmacro %}
 {% set charity = g.org.kind=='charity' %}
-<section class="page">{% if g.user.is_admin %}<p><a href="/admin">Back to dashboard</a> · <a href="/admin?tab=organizations">Change organization</a></p>{% endif %}<h2>{{ g.org.name }}</h2>
+<section class="page">{% if g.user.is_admin %}<p><a href="/admin">Back to dashboard</a> · <a href="/admin?tab=organizations">Change organization</a></p>{% endif %}<h2 {% if g.org.id>3 %}translate="no"{% endif %}>{{ g.org.name }}</h2>
 {% if charity %}
 <section class="panel"><h3>Kits available after reservations</h3>
 {% for k in kits %}<div class="row"><strong>{{ k.name }}</strong><b>{{ k.kits_available }} available</b><form method="post">{{ fields(k.id) }}{{ submit('retire','Retire kit') }}</form></div>{% endfor %}
@@ -21,7 +21,7 @@
 <p>Enter quantities for the items in one kit. Leave other fields blank.</p>
 {% for i in items %}<label>{{ i.name }}<input type="number" name="item_{{ i.id }}" min="1"></label>{% endfor %}{{ submit('kit','Create kit') }}</form></details></section>
 <section class="panel"><h3>Private requests</h3>
-{% for r in requests %}<div class="row" id="request-{{ r.id }}"><div>REQ-{{ '%04d'|format(r.id) }} · {{ r.person }} · {{ r.quantity }} × {{ r.kit }} · {{ 'Out for delivery' if r.dispatched and not r.fulfilled_at else r.status }}{{ location(r) }}</div>
+{% for r in requests %}<div class="row" id="request-{{ r.id }}"><div>REQ-{{ '%04d'|format(r.id) }} · <bdi translate="no">{{ r.person }}</bdi> · {{ r.quantity }} × {{ r.kit }} · {{ 'Out for delivery' if r.dispatched and not r.fulfilled_at else r.status }}{{ location(r) }}</div>
 {{ actions(r,g.org.id) }}</div>
 {% else %}<p>No requests yet.</p>{% endfor %}</section>
 {% else %}
@@ -29,7 +29,7 @@
 <label>Date and time<input type="datetime-local" name="date" required></label>{{ num('limit','Places') }}{{ submit('drive','Publish drive') }}</form></section>
 {% endif %}
 <section class="panel"><h3>{{ 'Donation offers' if charity else 'Registrations' }}</h3>
-{% for r in offers %}<div class="row" id="order-{{ r.id }}"><div>{{ 'DON' if r.offered_quantity else 'DRV' }}-{{ '%04d'|format(r.id) }} · {{ r.person }} · {{ r.title }}{% if r.offered_quantity %} · {{ r.offered_quantity }} offered{% endif %}{{ location(r) }}</div>
+{% for r in offers %}<div class="row" id="order-{{ r.id }}"><div>{{ 'DON' if r.offered_quantity else 'DRV' }}-{{ '%04d'|format(r.id) }} · <bdi translate="no">{{ r.person }}</bdi> · {{ r.title }}{% if r.offered_quantity %} · {{ r.offered_quantity }} offered{% endif %}{{ location(r) }}</div>
 {% if r.status=='offered' %}{% if not r.scheduled %}<form method="post">{{ fields(r.id) }}{{ submit('schedule','Mark pickup arranged') }}</form>{% else %}Pickup arranged{% endif %}<form method="post" class="receipt">{{ fields(r.id) }}
 <label>Received out of {{ r.offered_quantity }} offered<input type="number" min="1" max="{{ r.offered_quantity }}" name="quantity" value="{{ r.offered_quantity }}" required></label>
 <output aria-live="polite"></output>{{ submit('receive','Record delivery and close offer') }}</form>

@@ -21,12 +21,12 @@ with ZipFile(root / "demo.zip", "w", ZIP_DEFLATED) as bundle:
 
 # A release-specific URL keeps browsers from mixing older templates with new scripts.
 digest = hashlib.sha256()
-for asset in ("demo.zip", "browser.py", "worker.js", "demo.js", "static/app.js", "static/style.css"):
+for asset in ("demo.zip", "browser.py", "worker.js", "demo.js", "static/language.js", "static/app.js", "static/style.css"):
     digest.update((root / asset).read_bytes())
 version = digest.hexdigest()[:12]
 index = root / "index.html"
 html = index.read_text(encoding="utf8")
-for asset in ("demo.js", "static/style.css", "static/app.js"):
+for asset in ("demo.js", "static/language.js", "static/style.css", "static/app.js"):
     pattern = re.escape(asset) + r"(?:[?]v=[a-f0-9]+)?"
     html = re.sub(pattern, asset + "?v=" + version, html)
 index.write_text(html, encoding="utf8")

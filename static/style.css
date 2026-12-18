@@ -283,3 +283,36 @@ dialog{box-shadow:0 24px 90px #02172942}
 @media(prefers-reduced-motion:reduce){
  *:before,*:after{animation:none!important;transition:none!important}
 }
+
+/* Arabic and bilingual navigation */
+#language{padding:7px 10px;line-height:1.4;font-size:15px}
+#language[lang=ar],html[lang=ar] body{font-family:Tahoma,Arial,sans-serif}
+[dir=rtl] :is(h1,h2,h3,h4,.eyebrow,.brand){letter-spacing:normal;line-height:1.35}
+[dir=rtl] :is(input[type=email],input[type=tel],input[type=password],input[name=code],code){direction:ltr;text-align:left}
+[dir=rtl] .tagline{border:0;border-right:1px solid #ffffff60;padding:6px 2vw 6px 0}
+[dir=rtl] .copy>div>i,[dir=rtl] aside i,[dir=rtl] .adminlinks i{margin:0 0 0 7px}
+[dir=rtl] :is(.x,[data-dismiss]){float:left}
+[dir=rtl] dialog h2{margin:0 0 0 34px}
+[dir=rtl] .searchline i{left:auto;right:14px}
+[dir=rtl] .searchline input{padding:10px 42px 10px 14px}
+[dir=rtl] .bi-chevron-right{transform:scaleX(-1)}
+[dir=rtl] #ask,[dir=rtl] #alert-toast{right:auto;left:18px}
+[dir=rtl] .review-actions span{margin:0 0 0 auto}
+[dir=rtl] .inbox-entry b{margin:0 auto 0 0}
+[dir=rtl] #tools span{margin:0 0 0 auto}
+[dir=rtl] .bar{grid-template-columns:110px minmax(0,1fr) 24px}
+[dir=rtl] .hero h1{font-size:clamp(34px,3.6vw,64px)}
+[dir=rtl] .hero .btn{white-space:normal}
+@media(min-width:651px){
+ [dir=rtl] .hero{background-position:left 37%}
+ [dir=rtl] .hero:before{background:linear-gradient(270deg,white 30%,#ffffffed 40%,transparent 68%)}
+}
+@media(min-width:651px) and (max-width:1000px){
+ [dir=rtl] .hero{background-position:calc(50% - 120px) center}
+ [dir=rtl] .hero:before{background:linear-gradient(270deg,white 28%,#ffffffed 44%,transparent 74%)}
+}
+@media(max-width:1440px){.tagline{display:none}}
+@media(max-width:1150px){header nav{flex-wrap:wrap;justify-content:space-between}.links{order:3;flex-basis:100%;justify-content:space-between}}
+@media(max-width:680px){[dir=rtl] .timeline li{border-left:none;border-right:3px solid #d9e0e5;padding:6px 14px}[dir=rtl] .timeline li.reached{border-color:#538151}}
+@media(max-width:520px){header nav{gap:8px}.account{gap:6px}#language{font-size:13px;padding:6px}.brand{font-size:17px}.brand i{font-size:20px}.account .btn,.account button{font-size:12px;padding:7px 5px}.links a,.links button{font-size:12px}}
+@media(max-width:375px){header nav{justify-content:center}.links{gap:3px;justify-content:space-around}}

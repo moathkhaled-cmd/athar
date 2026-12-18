@@ -310,7 +310,7 @@ for (const form of root.querySelectorAll(".review-actions")) {
     }
     const button = event.submitter;
     if (!button) return;
-    if (button.value === "decline" && !confirm("Decline this request?")) {
+    if (button.value === "decline" && !confirm(atharText("Decline this request?"))) {
       event.preventDefault();
       return;
     }

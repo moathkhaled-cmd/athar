@@ -5,7 +5,8 @@
 {% macro control(id) %}{{ token() }}<input type="hidden" name="id" value="{{ id }}">{% endmacro %}
 <div class="dashboard">
 <div class="heading"><div><div class="eyebrow">Administration <span id="dashboard-sync" hidden></span></div><h2>{{ dict(overview='Platform overview',users='User accounts',organizations='Organizations & kits',orders='Donation orders & bookings',requests='Help requests')[tab] }}</h2></div>
-<button class="green" data-open="newcharity"><i class="bi bi-plus-lg"></i>Add charity</button></div>
+<div class="actions"><button class="secondary" data-open="newhospital"><i class="bi bi-hospital"></i>Add hospital</button>
+<button class="green" data-open="newcharity"><i class="bi bi-plus-lg"></i>Add charity</button></div></div>
 <div class="adminlinks">{% for key,icon,name in tabs %}<a href="/admin?tab={{ key }}" {% if key==tab %}aria-current="page"{% endif %}><i class="bi bi-{{ icon }}"></i>{{ name }}</a>{% endfor %}</div>
 {% if tab!='overview' %}
 <div class="searchline"><label><i class="bi bi-search"></i><input type="search" id="admin-search" placeholder="Search {{ tab }}" aria-label="Search {{ tab }}"></label><small id="matches" aria-live="polite"></small></div>
@@ -13,18 +14,18 @@
 {% if tab=='organizations' %}
 <div class="orggrid">
 {% for o in organizations %}<section class="panel" data-search><span class="pill">{{ o.kind|capitalize }}</span>
-<h3>{{ o.name }}</h3><p>{{ o.appeals }} open posts{% if o.kind=='charity' %} · {{ o.kits }} active kits{% endif %}</p>
+<h3 {% if o.id>3 %}translate="no"{% endif %}>{{ o.name }}</h3><p>{{ o.appeals }} open posts{% if o.kind=='charity' %} · {{ o.kits }} active kits{% endif %}</p>
 <div class="actions"><a class="btn green" href="/manage?org={{ o.id }}">Manage</a>{% if o.kind=='charity' %}<a class="btn secondary" href="/manage?org={{ o.id }}&amp;newkit=1#supplies">Add kit</a>{% endif %}</div></section>{% endfor %}
 </div>
 {% elif tab=='users' %}
 <section class="panel people">
 {% for u in users %}
-<div class="person" data-search><span class="avatar">{{ u.name[:1]|upper }}</span><div><strong>{{ u.name }}</strong><small>{{ u.email }}</small></div>
+<div class="person" data-search><span class="avatar">{{ u.name[:1]|upper }}</span><div><strong><bdi translate="no">{{ u.name }}</bdi></strong><small><bdi translate="no">{{ u.email }}</bdi></small></div>
 <div>{{ 'Administrator' if u.is_admin else (u.kind|capitalize ~ ' staff' if u.kind else 'Member') }}<small>{{ u.organization or '' }}</small></div>
 <span class="pill {{ 'blocked' if u.blocked }}">{{ 'Blocked' if u.blocked else 'Active' }}</span>
 <button class="secondary" data-open="edit{{ u.id }}">Manage</button></div>
 <dialog id="edit{{ u.id }}" class="edit"><button class="x" data-close aria-label="Close">×</button>
-<h3>{{ u.name }}</h3><small>{{ u.email }}</small>
+<h3><bdi translate="no">{{ u.name }}</bdi></h3><small><bdi translate="no">{{ u.email }}</bdi></small>
 <form method="post" action="/admin">{{ control(u.id) }}
 <label>Full name<input name="name" required minlength="2" maxlength="80" value="{{ u.name }}"></label>
 <label>Email<input type="email" name="email" required value="{{ u.email }}"></label>
@@ -49,7 +50,7 @@
 <form method="post" action="/admin">{{ control(u.id) }}<button class="secondary" name="action" value="{{ 'unblock' if u.blocked else 'block' }}">{{ 'Unblock' if u.blocked else 'Block' }} account</button></form>
 <details><summary>Remove account permanently</summary><form method="post" action="/admin">{{ control(u.id) }}
 <p>This erases contact details, ends access and keeps anonymized transactions. Review any open handovers first.</p>
-<label>Type {{ u.email }} to confirm<input type="email" required name="confirmation" autocomplete="off"></label>
+<label>Type <bdi translate="no">{{ u.email }}</bdi> to confirm<input type="email" required name="confirmation" autocomplete="off"></label>
 <button class="danger" name="action" value="remove">Remove account</button></form></details>{% endif %}
 </dialog>
 {% endfor %}
@@ -59,6 +60,11 @@
 {% include 'dashboard_data.html' %}
 </div>
 {% endif %}
+<dialog id="newhospital"><button class="x" data-close aria-label="Close">×</button>
+<h3>Add hospital</h3>
+<form method="post" action="/admin">{{ token() }}
+<label>Hospital name<input name="name" minlength="2" maxlength="100" required></label>
+<button class="green" value="hospital" name="action">Create hospital</button></form></dialog>
 <dialog id="newcharity"><button class="x" data-close aria-label="Close">×</button><h3>Add charity</h3>
 <form method="post" action="/admin">{{ token() }}<label>Charity name<input name="name" minlength="2" maxlength="100" required></label>
 <button class="green" value="charity" name="action">Create charity</button></form></dialog>

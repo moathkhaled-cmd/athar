@@ -22,12 +22,12 @@
 {% endif %}
 <div class="copy">
 <span class="badge {{ p.kind }}"><i class="bi bi-{{ 'gift' if goods else 'droplet' }}"></i> {{ 'Charity Appeal' if goods else 'Blood Drive' }}</span>
-<h3>{{ p.title }}</h3>
-{% if goods %}<p>Help {{ p.organization }} collect {{ p.item|lower }}.</p>
+<h3><bdi {% if p.id>7 %}translate="no"{% endif %}>{{ p.title }}</bdi></h3>
+{% if goods %}<p>Help <bdi {% if p.organization_id>3 %}translate="no"{% endif %}>{{ p.organization }}</bdi> collect {{ p.item|lower }}.</p>
 <div><i class="bi bi-box-seam"></i> <b>{{ p.still_needed }}</b> of {{ p.target_quantity }} {{ p.unit }} still needed</div>
 <progress value="{{ p.target_quantity - p.still_needed }}" max="{{ p.target_quantity }}" aria-label="Delivered"></progress>
-<div><i class="bi bi-geo-alt"></i> {{ p.organization }}</div>
-{% else %}<p>Reserve a place to donate blood at {{ p.organization }}.</p>
+<div><i class="bi bi-geo-alt"></i> <bdi {% if p.organization_id>3 %}translate="no"{% endif %}>{{ p.organization }}</bdi></div>
+{% else %}<p>Reserve a place to donate blood at <bdi {% if p.organization_id>3 %}translate="no"{% endif %}>{{ p.organization }}</bdi>.</p>
 <div><i class="bi bi-people"></i> <b>{{ p.places_left }}</b> places available</div>
 <div><i class="bi bi-calendar-event"></i> {{ p.drive_at }}</div>
 <div><i class="bi bi-geo-alt"></i> {{ p.venue }}</div>{% endif %}
@@ -41,7 +41,7 @@
 </div></article>
 {% for info in [true,false] %}
 <dialog id="{{ 'info' if info else 'give' }}{{ p.id }}"><button class="x" data-close aria-label="Close">×</button>
-<h2>{{ p.title }}</h2><p>{{ p.organization }}</p>
+<h2><bdi {% if p.id>7 %}translate="no"{% endif %}>{{ p.title }}</bdi></h2><p><bdi {% if p.organization_id>3 %}translate="no"{% endif %}>{{ p.organization }}</bdi></p>
 {% if goods %}<p>{{ p.item }} · {{ p.still_needed }} {{ p.unit }} still needed. The charity confirms the quantity when it arrives.</p>
 {% else %}<p>{{ p.drive_at }} · {{ p.venue }}</p><p>{{ p.places_left }} places available. The hospital handles screening and collection.</p>{% endif %}
 {% if info %}<button data-close>Back to appeals</button>
