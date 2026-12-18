@@ -1,0 +1,9 @@
+{% macro location(r) %}
+{% if r.phone %}<div class="contact"><i class="bi bi-telephone"></i> {{ r.phone }}<br>
+<i class="bi bi-geo-alt"></i> {{ r.location }}
+{% if r.coordinates %}<button type="button" class="secondary showmap" data-pin="{{ r.coordinates }}">View location map</button>
+{% else %}<a class="maplink" href="https://www.openstreetmap.org/search?query={{ r.location|urlencode }}" target="_blank" rel="noreferrer">Find address on OpenStreetMap</a>{% endif %}</div>{% endif %}
+{% endmacro %}
+{% macro timeline(steps) %}
+<ol class="timeline">{% for text,date in steps %}<li class="{{ 'reached' if date }}"><i class="bi bi-{{ 'check-circle-fill' if date else 'circle' }}"></i> {{ text }}{% if date and date is string %}<small>{{ date }} UTC</small>{% endif %}</li>{% endfor %}</ol>
+{% endmacro %}

@@ -43,7 +43,7 @@
 {% if info %}<button data-close>Back to appeals</button>
 {% elif not g.user %}<a class="btn" href="/signin?next=/%23needs">Sign in to continue</a>
 {% else %}<form action="/respond/{{ p.id }}" method="post">{{ token() }}
-{% if goods %}<label>Quantity to offer<input type="number" name="quantity" min="1" max="{{ p.still_needed }}" value="1" required></label>{% endif %}
+{% if goods %}<label>Quantity to offer<input type="number" name="quantity" min="1" max="{{ p.still_needed }}" value="1" required></label>{% set handover=true %}{% include "contact.html" %}{% endif %}
 <button name="action" value="{{ 'offer' if goods else 'book' }}">{{ 'Send offer' if goods else 'Confirm booking' }}</button></form>{% endif %}
 </dialog>{% endfor %}
 {% endfor %}</div>

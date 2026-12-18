@@ -21,7 +21,7 @@
 {% else %}<button data-open="how">How It Works</button>{% endif %}
 </div>
 <div class="account">
-{% if g.user %}<span>{{ g.user.name }}</span><form method="post" action="/logout">{{ token() }}<button class="outline">Sign Out</button></form>
+{% if g.user %}<a class="profile" href="/settings"><i class="bi bi-person-circle"></i> Account</a><form method="post" action="/logout">{{ token() }}<button class="outline">Sign Out</button></form>
 {% else %}<a class="btn outline" href="/signin">Sign In</a><a class="btn mint" href="/register">Create Account</a>{% endif %}
 </div></nav></header>
 {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -32,4 +32,10 @@
 <p>Choose an appeal and offer supplies, or reserve a place at a hospital blood drive.</p>
 <p>To ask for help, select a charity’s kit and enter the quantity you need. Only you and that charity can view the request.</p>
 <p>Sign in to follow your offers, requests and bookings in My Activity.</p></dialog>
+<button id="ask" data-open="chat" aria-label="Ask ATHAR"><i class="bi bi-chat-dots"></i> Ask ATHAR</button>
+<dialog id="chat"><button class="x" data-close aria-label="Close">×</button><h3>ATHAR assistant</h3>
+<p>Ask about donations, tracking, blood drives or sign-in. Keep personal details private.</p>
+<div class="actions">{% for q in ['Track my order','Request a kit','Two-step login'] %}<button class="secondary quick" type="button">{{ q }}</button>{% endfor %}</div>
+<p id="answer" role="status"></p>
+<form id="question">{{ token() }}<label>Your question<input name="question" maxlength="240" required autocomplete="off"></label><button>Ask</button></form></dialog>
 </body></html>

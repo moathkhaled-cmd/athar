@@ -1,4 +1,4 @@
-"""Run with python app.py, then visit http://127.0.0.1:5050."""
+"""Run with python app.py, then visit http://127.0.0.1:5088."""
 from pathlib import Path
 import os
 import secrets
@@ -8,8 +8,10 @@ from datetime import datetime
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "vendor"))
+from accounts import account, contact, upgrade
+from guide import answer
 from flask import Flask, abort, flash, g, redirect, render_template, request, session
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import generate_password_hash
 from database.demo import book_drive, cancel_booking, fulfill_request, receive_offer, write_transaction
 
 app = Flask(__name__)
@@ -51,7 +53,7 @@ def load_account():
     if request.endpoint == "static":
         return
     g.db = connect()
-    g.user = g.db.execute("""SELECT u.id,u.name,u.organization_id,o.kind,o.name AS organization
+    g.user = g.db.execute("""SELECT u.id,u.name,u.phone,u.city,u.organization_id,o.kind,o.name AS organization
                             FROM users u LEFT JOIN organizations o ON o.id=u.organization_id
                             WHERE u.id=?""", (session.get("user"),)).fetchone()
     g.token = session.setdefault("token", secrets.token_hex(24))
@@ -94,36 +96,17 @@ def done(message, path):
 @app.errorhandler(ValueError)
 def invalid(error):
     flash(str(error), "error")
-    if request.path in ("/signin", "/register", "/help"):
+    if request.path in ("/signin", "/register", "/help", "/settings", "/verify", "/recover"):
         return redirect(request.full_path, 303)
     return redirect("/manage" if g.user and g.user["kind"] else "/", 303)
 
 
-@app.route("/<mode>", methods=["GET", "POST"])
-def account(mode):
-    if mode not in ("signin", "register"):
-        abort(404)
-    next_page = request.args.get("next", "/")
-    if next_page not in ("/help", "/activity", "/", "/#needs"):
-        next_page = "/"
-    if request.method == "GET":
-        return render_template("account.html", mode=mode, next_page=next_page)
-    email = field("email").lower()
-    password = request.form.get("password", "")
-    if mode == "register":
-        if len(password) < 8 or "@" not in email:
-            raise ValueError("Use an email address and at least eight password characters.")
-        try:
-            g.db.execute("INSERT INTO users(name,email,password_hash) VALUES (?,?,?)",
-                         (field("name"), email, generate_password_hash(password)))
-        except sqlite3.IntegrityError:
-            raise ValueError("This email is already registered. Sign in to continue.")
-    user = g.db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
-    if not user or not check_password_hash(user["password_hash"], password):
-        raise ValueError("Check your email and password.")
-    session.clear()
-    session["user"] = user["id"]
-    return redirect("/manage" if user["organization_id"] else next_page, 303)
+app.add_url_rule("/<mode>", view_func=account, methods=["GET","POST"])
+
+
+@app.post("/assistant")
+def assistant():
+    return {"reply": answer(request.form.get("question", ""))}
 
 
 @app.post("/logout")
@@ -156,9 +139,9 @@ def help_form():
     if g.user["kind"]:
         return redirect("/manage")
     if request.method == "POST":
-        result = g.db.execute("""INSERT INTO help_requests(user_id,kit_id,quantity)
-                                 SELECT ?,id,? FROM kits WHERE id=? AND active=1""",
-                              (g.user["id"], number("quantity"), number("kit")))
+        result = g.db.execute("""INSERT INTO help_requests(user_id,kit_id,quantity,phone,location,coordinates)
+                                 SELECT ?,id,?,?,?,? FROM kits WHERE id=? AND active=1""",
+                              (g.user["id"], number("quantity"), *contact(), number("kit")))
         if not result.rowcount:
             raise ValueError("Choose an available kit.")
         return done("Your request was sent privately to the charity.", "/activity")
@@ -179,10 +162,10 @@ def respond(post):
     action = field("action")
     if action == "offer":
         quantity = number("quantity")
-        result = g.db.execute("""INSERT INTO responses(post_id,user_id,status,offered_quantity)
-                                 SELECT p.id,?,'offered',? FROM posts p JOIN appeal_balance a ON a.post_id=p.id
+        result = g.db.execute("""INSERT INTO responses(post_id,user_id,status,offered_quantity,phone,location,coordinates,created)
+                                 SELECT p.id,?,'offered',?,?,?,?,CURRENT_TIMESTAMP FROM posts p JOIN appeal_balance a ON a.post_id=p.id
                                  WHERE p.id=? AND p.closed=0 AND a.still_needed>=?""",
-                              (user, quantity, post, quantity))
+                              (user, quantity, *contact(), post, quantity))
         if not result.rowcount:
             raise ValueError("Check the remaining quantity on this appeal.")
         return done("Offer sent. The charity will confirm the delivery.", "/activity")
@@ -295,19 +278,37 @@ def charity_action(action, org):
         result = g.db.execute("UPDATE kits SET active=0 WHERE id=? AND organization_id=?", (record, org))
         if result.rowcount:
             return done("Kit retired. Existing requests keep their contents.", "/manage")
+    if action == "schedule":
+        changed = g.db.execute("""UPDATE responses SET scheduled=CURRENT_TIMESTAMP
+            WHERE id=? AND scheduled IS NULL AND status='offered' AND post_id IN
+            (SELECT id FROM posts WHERE organization_id=?)""", (record, org))
+        if changed.rowcount:
+            return done("Pickup arranged.", "/manage")
+    if action == "dispatch":
+        changed = g.db.execute("""UPDATE help_requests SET dispatched=CURRENT_TIMESTAMP
+            WHERE id=? AND dispatched IS NULL AND status='approved' AND kit_id IN
+            (SELECT id FROM kits WHERE organization_id=?)""", (record, org))
+        if changed.rowcount:
+            return done("Delivery update sent.", "/manage")
     if action == "receive" and receive_offer(g.db, record, g.user["id"], number("quantity")):
         return done("Delivery recorded and offer closed.", "/manage")
     if action == "fulfill" and fulfill_request(g.db, record, g.user["id"]):
         return done("Handover recorded. Stock updated.", "/manage")
     if action in ("approve", "decline"):
-        result = g.db.execute("""UPDATE help_requests SET status=? WHERE id=? AND status='pending'
+        result = g.db.execute("""UPDATE help_requests SET status=?,
+                                 approved_at=CASE WHEN ?='approve' THEN CURRENT_TIMESTAMP END,
+                                 declined_at=CASE WHEN ?='decline' THEN CURRENT_TIMESTAMP END WHERE id=? AND status='pending'
                                  AND kit_id IN (SELECT id FROM kits WHERE organization_id=?)""",
-                              ("approved" if action == "approve" else "declined", record, org))
+                              ("approved" if action == "approve" else "declined", action, action, record, org))
         if result.rowcount:
             return done("Request updated.", "/manage")
     raise ValueError("Check the record status, available stock and quantity.")
 
 
 initialize()
+db = connect()
+with write_transaction(db):
+    upgrade(db)
+db.close()
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5050)
+    app.run(host="127.0.0.1", port=int(os.getenv("ATHAR_PORT", "5088")))

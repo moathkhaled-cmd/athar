@@ -1,6 +1,6 @@
 # ATHAR
 
-[Open the interactive test page](https://moathkhaled-cmd.github.io/athar/). Choose an account from **Try as** to explore the app. Each tab runs its own temporary SQLite database. Refresh to reset. Use fictional data only.
+The browser test page is in index.html. Serve this folder locally using a static HTTP server. Choose an account from **Try as** to explore the app. Each tab runs its own temporary SQLite database. Refresh to reset. Use fictional data only.
 
 GitHub Pages runs the Flask routes with Pyodide in a browser worker. The runtime loads from jsDelivr. Run `python build_demo.py` with Flask installed after editing the Python app, SQL or templates, then commit the updated demo.zip. The local setup below saves changes across restarts.
 
@@ -8,7 +8,7 @@ ATHAR is a local classroom app. Members can respond to charity appeals, request 
 
 ## Start the app
 
-On Windows, install Python 3.12 or later and double-click **Start ATHAR.cmd** in the extracted folder. The first run needs internet access for Flask. Keep the terminal open and visit http://127.0.0.1:5050. Press Ctrl+C in that terminal to stop.
+On Windows, install Python 3.12 or later and double-click **Start ATHAR.cmd** in the extracted folder. The first run needs internet access for Flask. Keep the terminal open and visit http://127.0.0.1:5088. Press Ctrl+C in that terminal to stop.
 
 Alternatively, from the project folder run these commands with Python 3.12 or later.
 
@@ -33,7 +33,7 @@ Use **SchoolKit25** for each sample account. Registering through Create Account 
 
 ## Maram’s walkthrough
 
-1. Sign in as Sami. Choose Give Items on the school appeal and offer 25 pencil cases. Reserve a place on the hospital drive. Sign out.
+1. Sign in as Sami. Choose Give Items on the school appeal and offer 25 pencil cases with a fictional phone number and pickup address. Reserve a place on the hospital drive. Sign out.
 2. Sign in as the charity. Point to the 45 available kits. Enter 15 for Sami’s delivery and confirm it. The closed offer records 15 received. The public appeal still needs 10, and the charity can make 60 kits.
 3. Approve Noor’s pending request. Confirm the handover. Capacity falls to 59 kits. Sign in as Noor to see the fulfilled request.
 4. Sign in as the hospital. Mark Sami present. Close the drive and save the confirmed donation count. One booking takes a place, while attendance and confirmed totals are entered separately.
@@ -48,3 +48,20 @@ Use **SchoolKit25** for each sample account. Registering through Create Account 
 - Run `python database/demo.py` to rehearse both delivery scenarios independently of the web app.
 
 The sample staff credentials are shared for classroom practice. Stock reports refresh after saving or reloading a page. Browser forms use the hospital's local date and time. The hospital handles medical screening outside ATHAR.
+
+
+## Tracking and account settings
+
+Use the app at http://127.0.0.1:5088. Try the following with fictional information.
+
+1. Choose **Account** to save a phone number and city. These prefill future forms. Edit the handover address before sending.
+2. Staff can mark pickup arranged for donations or mark an approved kit request out for delivery. My Activity shows the tracking number and time of each recorded step in UTC. Direct handovers may skip transport steps.
+3. The optional location button asks the browser for a pin. The map shows that point when you open it. Opening a map sends coordinates or the address to OpenStreetMap. The app does not follow a vehicle.
+4. For two-step login, use a new test account. Open Account, enter your password and add the setup key to an authenticator as a time-based account. Enter the six-digit code and save the recovery code offline. Wait for the next code before signing in again. Password reset is available to enrolled accounts. Using a recovery code disables verification until you enroll again.
+5. The browser tester allows switching among fictional roles. It resets on reload. Use the Flask version to demonstrate persistent accounts. Protect the SQLite file because it holds contact details and authenticator secrets.
+
+## Ask ATHAR
+
+The assistant in guide.py uses a small local classifier to select approved answers. It cannot access personal records, change orders or return arbitrary model text. No paid service is required.
+
+For optional local model routing, set ATHAR_MODEL to an installed model name before starting Flask. The adapter uses a local chat completions endpoint at http://127.0.0.1:11434/v1/chat/completions and supports ATHAR_API_KEY in the server environment if the local service requires it. It sends only recognized topic words. Never put keys in demo.js or the public repository.

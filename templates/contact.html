@@ -1,0 +1,5 @@
+<label>Phone number<input type="tel" name="phone" value="{{ g.user.phone or '' if g.user else '' }}" autocomplete="tel" placeholder="+971 50 123 4567" required maxlength="25"></label>
+<label>{{ 'City and handover address' if handover else 'City or area' }}<input name="location" value="{{ g.user.city or '' if g.user else '' }}" autocomplete="{{ 'street-address' if handover else 'address-level2' }}" minlength="2" maxlength="150" required></label>
+{% if handover %}<input type="hidden" name="coordinates">
+<button type="button" class="secondary pin"><i class="bi bi-geo-alt"></i> Attach current location</button>
+<p class="pin-note" role="status">Optional. The selected charity will see the pin. You can also use the address alone.</p>{% endif %}

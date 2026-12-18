@@ -22,6 +22,13 @@ function failed() {
 worker.onerror = failed;
 worker.onmessage = ({data}) => {
   if (data.error) return failed();
+  if (data.path.startsWith("/assistant")) {
+    document.getElementById("answer").textContent = JSON.parse(data.html).reply;
+    role.disabled = false;
+    view.inert = false;
+    view.setAttribute("aria-busy","false");
+    return;
+  }
   page = data.path;
   role.value = data.role;
   role.disabled = false;
@@ -42,7 +49,7 @@ worker.onmessage = ({data}) => {
 
 view.addEventListener("click", event => {
   const link = event.target.closest("a");
-  if (!link) return;
+  if (!link || link.target === "_blank") return;
   event.preventDefault();
   navigate(link.getAttribute("href"));
 });
@@ -50,6 +57,10 @@ view.addEventListener("submit", event => {
   event.preventDefault();
   const form = event.target;
   const data = new FormData(form, event.submitter);
+  if (form.id === "question") {
+    navigate("/assistant", Object.fromEntries(data));
+    return;
+  }
   form.closest("dialog")?.close();
   navigate(form.getAttribute("action") || page, Object.fromEntries(data));
 });

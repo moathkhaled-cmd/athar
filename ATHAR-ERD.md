@@ -26,6 +26,14 @@ erDiagram
         string display_name
         string email UK
         string password_hash
+        string phone
+        string city
+        string totp
+        string setup_key
+        string backup
+        int last_step
+        int failures
+        int retry_at
     }
     Items {
         int item_id PK
@@ -55,6 +63,11 @@ erDiagram
         int received_quantity
         datetime received_at
         datetime attended_at
+        string phone
+        string location
+        string coordinates
+        datetime created
+        datetime scheduled
     }
     Kits {
         int kit_id PK
@@ -75,6 +88,12 @@ erDiagram
         string status
         datetime requested_at
         datetime fulfilled_at
+        string phone
+        string location
+        string coordinates
+        datetime approved_at
+        datetime dispatched
+        datetime declined_at
     }
 ```
 

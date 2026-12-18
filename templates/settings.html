@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Account settings{% endblock %}
+{% block body %}<section class="page"><h2>Account settings</h2>
+<section class="panel"><h3>Two-step verification</h3>
+{% if recovery %}<p>Verification is on. Save this single-use recovery code somewhere private. It appears once.</p><code>{{ recovery }}</code>
+{% elif setup_key %}<p>In your authenticator app, add a time-based account called ATHAR and enter this setup key.</p><code>{{ setup_key }}</code>
+<form method="post">{{ token() }}<label>Six-digit code<input name="code" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"></label><button name="action" value="enable">Verify and enable</button></form>
+{% else %}<p>{{ 'Enabled. Sign-in requires your password and a fresh code.' if user.totp else 'Add a six-digit code from a free authenticator app to your next sign-in.' }}</p>
+<form method="post">{{ token() }}<label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+{% if user.totp %}<label>Authenticator or recovery code<input name="code" required></label><button name="action" value="disable">Turn off verification</button>
+{% else %}<button name="action" value="setup">Set up authenticator</button>{% endif %}</form>{% endif %}</section>
+<section class="panel"><h3>{{ user.name }}</h3><p>{{ user.email }}</p>
+<form method="post">{{ token() }}{% include 'contact.html' %}<button name="action" value="profile">Save contact details</button></form></section></section>{% endblock %}

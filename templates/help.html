@@ -6,4 +6,4 @@
 <label>Charity and kit<select name="kit" id="kit">{% for k in kits %}<option value="{{ k.id }}" data-contents="{{ k.contents }}">{{ k.charity }} · {{ k.name }}</option>{% endfor %}</select></label>
 <aside id="contents">{{ kits[0].contents }}</aside>
 <label>Number of kits<input type="number" name="quantity" min="1" value="1" required></label>
-<button>Send private request</button></form>{% else %}No kits are available for requests today.{% endif %}</section>{% endblock %}
+{% set handover=true %}{% include "contact.html" %}<button>Send private request</button></form>{% else %}No kits are available for requests today.{% endif %}</section>{% endblock %}

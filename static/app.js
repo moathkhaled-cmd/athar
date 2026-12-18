@@ -1,4 +1,3 @@
-{
 const filters = document.querySelectorAll("[data-filter]");
 const cards = document.querySelectorAll("[data-type]");
 for (const button of filters) {
@@ -40,4 +39,82 @@ for (const form of document.querySelectorAll(".receipt")) {
 for (const button of document.querySelectorAll("button[value=fulfill],button[value=retire],button[value=close]")) {
   button.onclick = () => confirm(button.textContent + "?");
 }
+{
+  const header = document.querySelector("header");
+  window.onscroll = () => header.classList.toggle("compact", window.scrollY > 45);
+  window.onscroll();
+
+  const toggle = document.querySelector("[data-show]");
+  if (toggle) toggle.onchange = () => {
+    for (const input of toggle.form.querySelectorAll("[name=password],[name=confirm]")) {
+      input.type = toggle.checked ? "text" : "password";
+    }
+  };
+
+  for (const button of document.querySelectorAll(".pin")) {
+    const note = button.nextElementSibling;
+    const input = button.form.elements.coordinates;
+    button.onclick = () => {
+      if (input.value) {
+        input.value = "";
+        button.textContent = "Attach current location";
+        note.textContent = "Location removed.";
+        return;
+      }
+      const fallback = () => {
+        button.disabled = false;
+        note.textContent = "Use your typed address. Location is unavailable.";
+      };
+      if (!navigator.geolocation) return fallback();
+      button.disabled = true;
+      note.textContent = "Finding your location…";
+      navigator.geolocation.getCurrentPosition(position => {
+        const coords = position.coords;
+        input.value = coords.latitude.toFixed(5) + "," + coords.longitude.toFixed(5);
+        button.disabled = false;
+        button.textContent = "Remove pin";
+        note.textContent = "Pin attached at " + input.value;
+      }, fallback, {timeout: 9000});
+    };
+  }
+
+  for (const button of document.querySelectorAll(".showmap")) {
+    button.onclick = () => {
+      const existing = button.nextElementSibling;
+      if (existing) {
+        existing.remove();
+        button.textContent = "View location map";
+        return;
+      }
+      const [lat, lon] = button.dataset.pin.split(",").map(Number);
+      const box = [lon-.01,lat-.006,lon+.01,lat+.006].join(",");
+      const map = document.createElement("iframe");
+      map.title = "Handover location on OpenStreetMap";
+      map.referrerPolicy = "no-referrer";
+      map.src = "https://www.openstreetmap.org/export/embed.html?bbox=" + box + "&layer=mapnik&marker=" + lat + "," + lon;
+      button.after(map);
+      button.textContent = "Hide map";
+    };
+  }
+
+  const question = document.getElementById("question");
+  const output = document.getElementById("answer");
+  for (const quick of document.querySelectorAll(".quick")) {
+    quick.onclick = () => {
+      question.elements.question.value = quick.textContent;
+      question.requestSubmit();
+    };
+  }
+  if (!document.getElementById("view")) {
+    question.onsubmit = async event => {
+      event.preventDefault();
+      output.textContent = "Checking the ATHAR guide…";
+      try {
+        const response = await fetch("/assistant", {method:"POST", body:new FormData(question)});
+        output.textContent = (await response.json()).reply;
+      } catch {
+        output.textContent = "Refresh this page and try again.";
+      }
+    };
+  }
 }

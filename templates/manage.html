@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Manage{% endblock %}
-{% block body %}
+{% from 'track.html' import location %}{% block body %}
 {% macro fields(id=0) %}{{ token() }}<input type="hidden" name="id" value="{{ id }}">{% endmacro %}
 {% macro submit(action,label) %}<button name="action" value="{{ action }}">{{ label }}</button>{% endmacro %}
 {% macro num(name,label,min=1) %}<label>{{ label }}<input name="{{ name }}" type="number" min="{{ min }}" max="100000" required></label>{% endmacro %}
@@ -21,18 +21,18 @@
 <p>Enter quantities for the items in one kit. Leave other fields blank.</p>
 {% for i in items %}<label>{{ i.name }}<input type="number" name="item_{{ i.id }}" min="1"></label>{% endfor %}{{ submit('kit','Create kit') }}</form></details></section>
 <section class="panel"><h3>Private requests</h3>
-{% for r in requests %}<div class="row">{{ r.person }} · {{ r.quantity }} × {{ r.kit }} · {{ r.status }}
+{% for r in requests %}<div class="row"><div>REQ-{{ '%04d'|format(r.id) }} · {{ r.person }} · {{ r.quantity }} × {{ r.kit }} · {{ 'Out for delivery' if r.dispatched and not r.fulfilled_at else r.status }}{{ location(r) }}</div>
 <form method="post" class="actions">{{ fields(r.id) }}
 {% if r.status=='pending' %}{{ submit('approve','Approve') }}{{ submit('decline','Decline') }}
-{% elif r.status=='approved' %}{{ submit('fulfill','Confirm handover') }}{% endif %}</form></div>
+{% elif r.status=='approved' %}{% if not r.dispatched %}{{ submit('dispatch','Out for delivery') }}{% endif %}{{ submit('fulfill','Confirm handover') }}{% endif %}</form></div>
 {% else %}<p>No requests yet.</p>{% endfor %}</section>
 {% else %}
 <section class="panel"><h3>New blood drive</h3><form method="post">{{ fields() }}<label>Title<input name="title" required></label><label>Venue<input name="venue" required></label>
 <label>Date and time<input type="datetime-local" name="date" required></label>{{ num('limit','Places') }}{{ submit('drive','Publish drive') }}</form></section>
 {% endif %}
 <section class="panel"><h3>{{ 'Donation offers' if charity else 'Registrations' }}</h3>
-{% for r in offers %}<div class="row"><span>{{ r.person }} · {{ r.title }}</span>
-{% if r.status=='offered' %}<form method="post" class="receipt">{{ fields(r.id) }}
+{% for r in offers %}<div class="row"><div>{{ 'DON' if r.offered_quantity else 'DRV' }}-{{ '%04d'|format(r.id) }} · {{ r.person }} · {{ r.title }}{{ location(r) }}</div>
+{% if r.status=='offered' %}{% if not r.scheduled %}<form method="post">{{ fields(r.id) }}{{ submit('schedule','Mark pickup arranged') }}</form>{% else %}Pickup arranged{% endif %}<form method="post" class="receipt">{{ fields(r.id) }}
 <label>Received out of {{ r.offered_quantity }} offered<input type="number" min="1" max="{{ r.offered_quantity }}" name="quantity" value="{{ r.offered_quantity }}" required></label>
 <output aria-live="polite"></output>{{ submit('receive','Record delivery and close offer') }}</form>
 {% elif r.status=='booked' and not r.attended_at %}<form method="post">{{ fields(r.id) }}{{ submit('attend','Mark attended') }}</form>
