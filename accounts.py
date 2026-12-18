@@ -136,7 +136,9 @@ def account(mode):
     if mode not in ("signin", "register", "verify", "settings", "recover"):
         abort(404)
     dest = request.args.get("next", "/")
-    if dest not in ("/help", "/activity", "/", "/#needs"):
+    if dest == "/#needs":
+        dest = "/give"
+    if dest not in ("/help", "/activity", "/", "/give"):
         dest = "/"
     if mode == "settings":
         if not g.user:

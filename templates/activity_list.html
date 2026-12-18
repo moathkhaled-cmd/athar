@@ -25,4 +25,4 @@
 {{ location(r) }}
 {% else %}<p>{{ r.drive_at }} · {{ r.venue }}</p><b>{{ 'Attended' if r.attended_at else ('Drive closed' if r.closed and r.status=='booked' else r.status|capitalize) }}</b>
 {% if r.status=='booked' and not r.closed and not r.attended_at %}<form method="post" action="/respond/{{ r.post_id }}">{{ token() }}<button class="secondary" name="action" value="cancel">Cancel booking</button></form>{% endif %}{% endif %}</article>
-{% else %}<a href="/#needs">Browse open needs</a>{% endfor %}{% endif %}
+{% else %}<a href="/give">Browse open needs</a>{% endfor %}{% endif %}

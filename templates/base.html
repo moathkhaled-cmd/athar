@@ -15,9 +15,9 @@
 <span class="tagline">Community Donation Platform</span>
 <div class="links">
 <a href="/" class="{{ 'current' if request.path=='/' }}">Home</a>
-<a href="/#needs">Give Help</a>
+<a href="/give" {% if request.path=='/give' %}class="current" aria-current="page"{% endif %}>Give Help</a>
 {% if not g.user or (not g.user.kind and g.user.can_request) %}<a href="/help" class="{{ 'current' if request.path=='/help' }}">Request Help</a>{% endif %}
-{% if g.user and g.user.is_admin %}<a class="current" href="/admin">Dashboard</a>{% elif g.user %}<a href="{{ '/manage' if g.user.kind else '/activity' }}" class="{{ 'current' if request.path in ['/activity','/manage'] }}">{{ 'Manage' if g.user.kind else 'My Activity' }}</a>
+{% if g.user and g.user.is_admin %}<a class="{{ 'current' if request.path in ['/admin','/manage'] }}" href="/admin">Dashboard</a>{% elif g.user %}<a href="{{ '/manage' if g.user.kind else '/activity' }}" class="{{ 'current' if request.path in ['/activity','/manage'] }}">{{ 'Manage' if g.user.kind else 'My Activity' }}</a>
 {% else %}<button data-open="how">How It Works</button>{% endif %}
 </div>
 <div class="account">

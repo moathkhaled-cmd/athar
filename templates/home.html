@@ -1,9 +1,12 @@
 {% extends 'base.html' %}
+{% block title %}{{ 'Give Help' if request.path=='/give' else 'Community needs' }}{% endblock %}
 {% block body %}
+{% if request.path!='/give' %}
 <section class="hero"><div><h1>Neighbors Supporting<br>Our Community</h1>
 <p>Give what you can, request what you need,<br> and support local needs together.</p>
-<div class="actions"><a class="btn" href="#needs"><i class="bi bi-gift"></i> Give Help</a>
+<div class="actions"><a class="btn" href="/give"><i class="bi bi-gift"></i> Give Help</a>
 {% if not g.user or g.user.kind or g.user.can_request %}<a class="btn secondary" href="{{ '/manage' if g.user and g.user.kind else '/help' }}"><i class="bi bi-plus-lg"></i> {{ 'Manage' if g.user and g.user.kind else 'Request Help' }}</a>{% endif %}</div></div></section>
+{% endif %}
 <section class="board" id="needs">
 <div class="heading"><div><h2>Community Needs</h2><p>Open appeals from local charities and hospitals.</p></div>
 <div class="filters"><button data-filter="all" aria-pressed="true">All Needs</button>
@@ -42,7 +45,7 @@
 {% if goods %}<p>{{ p.item }} · {{ p.still_needed }} {{ p.unit }} still needed. The charity confirms the quantity when it arrives.</p>
 {% else %}<p>{{ p.drive_at }} · {{ p.venue }}</p><p>{{ p.places_left }} places available. The hospital handles screening and collection.</p>{% endif %}
 {% if info %}<button data-close>Back to appeals</button>
-{% elif not g.user %}<a class="btn" href="/signin?next=/%23needs">Sign in to continue</a>
+{% elif not g.user %}<a class="btn" href="/signin?next=/give">Sign in to continue</a>
 {% else %}<form action="/respond/{{ p.id }}" method="post">{{ token() }}
 {% if goods %}<label>Quantity to offer<input type="number" name="quantity" min="1" max="{{ p.still_needed }}" value="1" required></label>{% set handover=true %}{% include "contact.html" %}{% endif %}
 <button name="action" value="{{ 'offer' if goods else 'book' }}">{{ 'Send offer' if goods else 'Confirm booking' }}</button></form>{% endif %}

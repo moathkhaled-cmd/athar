@@ -142,6 +142,7 @@ POSTS = """SELECT p.*,o.name AS organization,i.name AS item,i.category,i.unit,
 
 
 @app.get("/")
+@app.get("/give")
 def home():
     posts = rows(POSTS + "WHERE p.closed=0 ORDER BY p.id")
     bookings = set()
