@@ -2,10 +2,10 @@
 import sys
 import json
 sys.path.insert(0, ".")
-from app import app
+from app import app, connect
 
 client = app.test_client()
-roles = {"Sami": 1, "Noor": 2, "Charity": 3, "Hospital": 4, "Westside": 5}
+roles = {"Sami": 1, "Noor": 2, "Charity": 3, "Hospital": 4, "Westside": 5, "Admin": 6}
 
 def visit(message):
     data = json.loads(message)
@@ -14,7 +14,14 @@ def visit(message):
         with client.session_transaction() as session:
             session.clear()
             if data["role"]:
-                session["user"] = roles[data["role"]]
+                db = connect()
+                user = db.execute("SELECT * FROM users WHERE id=? AND blocked=0", (roles[data["role"]],)).fetchone()
+                db.close()
+                if user:
+                    session["user"] = user["id"]
+                    session["version"] = user["session_version"]
+                else:
+                    path = "/"
     response = client.open(path, method=data["method"], data=data.get("fields"), follow_redirects=True)
     with client.session_transaction() as session:
         role = next((name for name, key in roles.items() if key == session.get("user")), "")

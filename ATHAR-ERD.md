@@ -22,9 +22,16 @@ erDiagram
     }
     Users {
         int user_id PK
-        int organization_id FK "Empty for community members"
+        int organization_id FK "Empty for members and admins"
         string display_name
         string email UK
+        int is_admin
+        int blocked
+        int removed
+        int can_offer
+        int can_request
+        int can_book
+        int session_version
         string password_hash
         string phone
         string city
@@ -134,3 +141,7 @@ The public appeal counts receipts against that post. The stock report totals all
 - **Why store what Sami offered and what arrived?** Staff need both numbers to show what was promised and how much actually went into stock.
 
 This is the first logical design. Field types are generic until the course database is confirmed. The ERD shows how records connect. Staff access, one-time confirmations and the final available place also need rules in the app and database.
+
+## How access works
+
+The app adds access fields through accounts.upgrade when opening the database. An administrator has is_admin set to 1. Otherwise an organization link gives the user that organization's staff role. Members have no organization and use three permission flags. When an administrator changes an account, session_version increases. On the next request the app rejects an older session. Removing an account clears its personal details and keeps its ID so the stock history still works.

@@ -40,8 +40,10 @@ worker.onmessage = ({data}) => {
   const script = document.createElement("script");
   script.src = "static/app.js";
   view.append(script);
-  if (anchor === "#needs" && document.getElementById("needs")) {
-    document.getElementById("needs").scrollIntoView();
+  const target = document.getElementById(anchor.slice(1));
+  if (target) {
+    target.classList.add("focused");
+    target.scrollIntoView();
   } else {
     window.scrollTo(0, 0);
   }
@@ -64,7 +66,7 @@ view.addEventListener("submit", event => {
   form.closest("dialog")?.close();
   navigate(form.getAttribute("action") || page, Object.fromEntries(data));
 });
-role.onchange = () => navigate(["Hospital","Charity","Westside"].includes(role.value) ? "/manage" : role.value === "Noor" ? "/activity" : "/", null, role.value);
+role.onchange = () => navigate(role.value === "Admin" ? "/admin" : ["Hospital","Charity","Westside"].includes(role.value) ? "/manage" : role.value === "Noor" ? "/activity" : "/", null, role.value);
 document.getElementById("reset").onclick = () => {
   if (confirm("Start a fresh demo and discard this tab’s changes?")) location.reload();
 };

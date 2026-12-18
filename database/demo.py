@@ -27,18 +27,27 @@ def write_transaction(connection):
         raise
 
 
-def receive_offer(db, response_id, staff_id, quantity):
+def check_scope(db, staff_id, scope):
+    if scope is None:
+        return
+    if not db.execute("""SELECT id FROM users WHERE id=? AND blocked=0
+                         AND (is_admin=1 OR organization_id=?)""", (staff_id,scope)).fetchone():
+        raise ValueError("This organization is outside your account permissions.")
+
+
+def receive_offer(db, response_id, staff_id, quantity, scope=None):
     with write_transaction(db):
+        check_scope(db, staff_id, scope)
         result = db.execute(
             """UPDATE responses
                SET status = 'received', received_quantity = ?, received_at = CURRENT_TIMESTAMP
                WHERE id = ? AND status = 'offered' AND ? BETWEEN 1 AND offered_quantity
                  AND post_id IN (
-                     SELECT p.id FROM posts p JOIN users u ON u.organization_id = p.organization_id
+                     SELECT p.id FROM posts p JOIN users u ON COALESCE(?,u.organization_id) = p.organization_id
                      WHERE p.kind = 'goods' AND u.id = ?
                  )
                RETURNING post_id""",
-            (quantity, response_id, quantity, staff_id),
+            (quantity, response_id, quantity, scope, staff_id),
         ).fetchone()
         if result is None:
             return False
@@ -50,17 +59,18 @@ def receive_offer(db, response_id, staff_id, quantity):
         return True
 
 
-def fulfill_request(db, request_id, staff_id):
+def fulfill_request(db, request_id, staff_id, scope=None):
     with write_transaction(db):
+        check_scope(db, staff_id, scope)
         return db.execute(
             """UPDATE help_requests SET status = 'fulfilled', fulfilled_at = CURRENT_TIMESTAMP
                WHERE id = ? AND status = 'approved'
                  AND kit_id IN (
-                     SELECT k.id FROM kits k JOIN users u ON u.organization_id = k.organization_id
+                     SELECT k.id FROM kits k JOIN users u ON COALESCE(?,u.organization_id) = k.organization_id
                      WHERE u.id = ?
                  )
                  AND quantity <= (SELECT kits_available FROM kit_capacity WHERE kit_id = help_requests.kit_id)""",
-            (request_id, staff_id),
+            (request_id, scope, staff_id),
         ).rowcount == 1
 
 

@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Administration{% endblock %}
+{% block body %}
+{% set charities = organizations|selectattr('kind','equalto','charity')|list %}
+{% set active = users|rejectattr('blocked')|list %}
+{% set waiting = requests|selectattr('stage','equalto','pending')|list %}
+{% set donations = orders|selectattr('kind','equalto','goods')|list %}
+{% set received = donations|selectattr('stage','equalto','received')|list %}
+{% set tabs = [('overview','grid','Overview'),('users','people','Users'),('organizations','buildings','Organizations'),('orders','box-seam','Orders'),('requests','inbox','Requests')] %}
+{% macro control(id) %}{{ token() }}<input type="hidden" name="id" value="{{ id }}">{% endmacro %}
+{% macro list_records(records, category) %}
+{% set is_order = category=='order' %}
+{% for r in records %}
+<a class="task" href="/manage?org={{ r.organization_id }}#{{ category }}-{{ r.id }}" data-search>
+<i class="bi bi-{{ 'heart-pulse' if r.kind=='blood_drive' else ('box-seam' if is_order else 'inbox') }}"></i>
+<div><strong>{{ r.item }}</strong><small>{{ ('DRV' if r.kind=='blood_drive' else 'DON') if is_order else 'REQ' }}-{{ '%04d'|format(r.id) }} · {{ r.name }} · {{ r.organization }}</small></div>
+<span>× {{ r.quantity }}</span><span class="pill {{ r.stage|replace(' ','-') }}">{{ r.stage|capitalize }}</span><i class="bi bi-chevron-right"></i></a>
+{% else %}<p>Nothing to review.</p>{% endfor %}
+{% endmacro %}
+<div class="dashboard">
+<div class="heading"><div><div class="eyebrow">Administration</div><h2>{{ dict(overview='Platform overview',users='User accounts',organizations='Organizations & kits',orders='Donation orders & bookings',requests='Help requests')[tab] }}</h2></div>
+<button class="green" data-open="newcharity"><i class="bi bi-plus-lg"></i>Add charity</button></div>
+<div class="adminlinks">{% for key,icon,name in tabs %}<a href="/admin?tab={{ key }}" {% if key==tab %}aria-current="page"{% endif %}><i class="bi bi-{{ icon }}"></i>{{ name }}</a>{% endfor %}</div>
+{% if tab=='overview' %}
+<div class="metrics">
+{% for path,icon,label,count,caption in [
+('users','people','Active accounts',active|length,(users|length-active|length) ~ ' blocked'),
+('organizations','buildings','Charities',charities|length,(charities|sum(attribute='kits')) ~ ' active kits'),
+('orders','box-seam','Donation orders',donations|length,(received|length) ~ ' received'),
+('requests','inbox','Help requests',requests|length,(waiting|length) ~ ' awaiting review')] %}
+<a href="/admin?tab={{ path }}"><i class="bi bi-{{ icon }}"></i>{{ label }}<strong>{{ count }}</strong><small>{{ caption }}</small></a>
+{% endfor %}
+</div>
+<div class="split">
+<section class="panel"><h3>Request progress</h3>
+{% for stage in ['pending','approved','out for delivery','fulfilled','declined'] %}
+{% set size=requests|selectattr('stage','equalto',stage)|list|length %}
+<div class="bar"><span>{{ stage|capitalize }}</span><progress aria-label="{{ stage }}" max="{{ requests|length or 1 }}" value="{{ size }}"></progress><strong>{{ size }}</strong></div>
+{% endfor %}</section>
+<section class="panel"><h3>Donation outcomes</h3>
+{% set percentage=(100*(received|length)/(donations|length or 1))|round|int %}
+<div class="outcomes"><div class="ring" style="--share:{{ percentage }}%"><b>{{ percentage }}%</b></div>
+<div><strong>{{ received|length }} of {{ donations|length }} received</strong><p>{{ received|sum(attribute='quantity') }} items collected</p><small>Includes opening stock</small></div></div></section></div>
+<section class="panel"><div class="heading"><h3>Awaiting review</h3><a href="/admin?tab=requests">All requests</a></div>{{ list_records(waiting[:5],'request') }}</section>
+{% else %}
+<div class="searchline"><label><i class="bi bi-search"></i><input type="search" id="admin-search" placeholder="Search {{ tab }}" aria-label="Search {{ tab }}"></label><small id="matches" aria-live="polite"></small></div>
+{% if tab=='organizations' %}
+<div class="orggrid">
+{% for o in organizations %}<section class="panel" data-search><span class="pill">{{ o.kind|capitalize }}</span>
+<h3>{{ o.name }}</h3><p>{{ o.appeals }} open posts{% if o.kind=='charity' %} · {{ o.kits }} active kits{% endif %}</p>
+<div class="actions"><a class="btn green" href="/manage?org={{ o.id }}">Manage</a>{% if o.kind=='charity' %}<a class="btn secondary" href="/manage?org={{ o.id }}&amp;newkit=1#supplies">Add kit</a>{% endif %}</div></section>{% endfor %}
+</div>
+{% elif tab=='users' %}
+<section class="panel people">
+{% for u in users %}
+<div class="person" data-search><span class="avatar">{{ u.name[:1]|upper }}</span><div><strong>{{ u.name }}</strong><small>{{ u.email }}</small></div>
+<div>{{ 'Administrator' if u.is_admin else (u.kind|capitalize ~ ' staff' if u.kind else 'Member') }}<small>{{ u.organization or '' }}</small></div>
+<span class="pill {{ 'blocked' if u.blocked }}">{{ 'Blocked' if u.blocked else 'Active' }}</span>
+<button class="secondary" data-open="edit{{ u.id }}">Manage</button></div>
+<dialog id="edit{{ u.id }}" class="edit"><button class="x" data-close aria-label="Close">×</button>
+<h3>{{ u.name }}</h3><small>{{ u.email }}</small>
+<form method="post" action="/admin">{{ control(u.id) }}
+<label>Full name<input name="name" required minlength="2" maxlength="80" value="{{ u.name }}"></label>
+<label>Email<input type="email" name="email" required value="{{ u.email }}"></label>
+<div class="pair"><label>Mobile<input type="tel" name="phone" placeholder="+92 300 1234567" value="{{ u.phone or '' }}"></label>
+<label>City<input name="city" value="{{ u.city or '' }}"></label></div>
+<label>Role and organization<select name="role" class="choose-role">
+{% if u.id != g.user.id %}<option value="member">Member</option>
+{% for o in organizations %}<option value="{{ o.id }}" {{ 'selected' if u.organization_id==o.id }}>{{ o.kind|capitalize }} staff · {{ o.name }}</option>{% endfor %}{% endif %}
+<option value="admin" {{ 'selected' if u.is_admin }}>Administrator</option></select></label>
+<fieldset><legend>Member permissions</legend>
+{% for key,label in [('can_offer','Offer items'),('can_request','Request help'),('can_book','Book blood drives')] %}
+<label class="line"><input type="checkbox" name="{{ key }}" {{ 'checked' if u[key] }}>{{ label }}</label>{% endfor %}</fieldset>
+<p class="role-note"></p>
+<button name="action" value="edit">Save changes</button>
+</form>
+<details><summary>Change password</summary>
+<form method="post" action="/admin">{{ control(u.id) }}
+<label>New password<input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required minlength="8" maxlength="128"></label>
+<button name="action" value="password">Change password and sign out user</button></form></details>
+{% if u.id!=g.user.id %}
+<form method="post" action="/admin">{{ control(u.id) }}<button class="secondary" name="action" value="{{ 'unblock' if u.blocked else 'block' }}">{{ 'Unblock' if u.blocked else 'Block' }} account</button></form>
+<details><summary>Remove account permanently</summary><form method="post" action="/admin">{{ control(u.id) }}
+<p>This erases contact details, ends access and keeps anonymized transactions. Review any open handovers first.</p>
+<label>Type {{ u.email }} to confirm<input type="email" required name="confirmation" autocomplete="off"></label>
+<button class="danger" name="action" value="remove">Remove account</button></form></details>{% endif %}
+</dialog>
+{% endfor %}
+</section>
+{% else %}<section class="panel">{{ list_records(orders,'order') if tab=='orders' else list_records(requests,'request') }}</section>{% endif %}
+{% endif %}
+<dialog id="newcharity"><button class="x" data-close aria-label="Close">×</button><h3>Add charity</h3>
+<form method="post" action="/admin">{{ token() }}<label>Charity name<input name="name" minlength="2" maxlength="100" required></label>
+<button class="green" value="charity" name="action">Create charity</button></form></dialog>
+</div>
+{% endblock %}

@@ -1,3 +1,4 @@
+(() => {
 const filters = document.querySelectorAll("[data-filter]");
 const cards = document.querySelectorAll("[data-type]");
 for (const button of filters) {
@@ -118,3 +119,31 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
     };
   }
 }
+
+{
+  const search = document.querySelector("#admin-search");
+  if (search) {
+    search.oninput = () => {
+      const term = search.value.trim().toLowerCase();
+      let count = 0;
+      for (const row of document.querySelectorAll("[data-search]")) {
+        row.hidden = !row.textContent.toLowerCase().includes(term);
+        if (!row.hidden) count++;
+      }
+      document.querySelector("#matches").textContent = count + (count === 1 ? " result" : " results");
+    };
+    search.oninput();
+  }
+  for (const role of document.querySelectorAll(".choose-role")) {
+    role.onchange = () => {
+      role.form.querySelector("fieldset").hidden = role.value !== "member";
+      role.form.querySelector(".role-note").textContent = role.value === "admin"
+        ? "Full access to all organizations, private requests and user accounts."
+        : role.value === "member" ? "Members can only see their own activity."
+        : "Staff can manage records for this organization only.";
+    };
+    role.onchange();
+  }
+}
+
+})();

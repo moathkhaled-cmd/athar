@@ -5,3 +5,4 @@
 __pycache__/
 vendor/
 *.pyc
+*.admin.txt

@@ -12,7 +12,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 def upgrade(db):
     # Add columns once, preserving earlier classroom records.
     changes = {
-        "users": ["phone TEXT", "city TEXT", "totp TEXT", "setup_key TEXT", "backup TEXT",
+        "users": ["is_admin INTEGER DEFAULT 0", "blocked INTEGER DEFAULT 0", "removed INTEGER DEFAULT 0",
+                  "can_offer INTEGER DEFAULT 1", "can_request INTEGER DEFAULT 1", "can_book INTEGER DEFAULT 1",
+                  "session_version INTEGER DEFAULT 0", "phone TEXT", "city TEXT", "totp TEXT", "setup_key TEXT", "backup TEXT",
                   "last_step INTEGER DEFAULT -1", "failures INTEGER DEFAULT 0", "retry_at INTEGER DEFAULT 0"],
         "responses": ["phone TEXT", "location TEXT", "coordinates TEXT", "created TEXT", "scheduled TEXT"],
         "help_requests": ["phone TEXT", "location TEXT", "coordinates TEXT", "approved_at TEXT",
@@ -25,11 +27,19 @@ def upgrade(db):
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {definition}")
 
 
+def pakistan_phone(value):
+    digits = re.sub(r"[ ()-]", "", value)
+    match = re.fullmatch(r"(?:0|\+92|0092|92)(3[0-9]{9})", digits)
+    if not match:
+        raise ValueError("Enter a Pakistani mobile number, such as 0300 1234567 or +92 300 1234567.")
+    local = match.group(1)
+    return f"+92 {local[:3]} {local[3:]}"
+
+
 def contact():
     phone = request.form.get("phone", "").strip()
     place = request.form.get("location", "").strip()
-    if not re.fullmatch(r"\+?[\d ()-]{7,25}", phone) or not 7 <= len(re.sub(r"\D", "", phone)) <= 15:
-        raise ValueError("Enter a phone number with 7 to 15 digits.")
+    phone = pakistan_phone(phone)
     if not 2 <= len(place) <= 150:
         raise ValueError("Enter your city or handover location.")
     pin = request.form.get("coordinates", "")
@@ -60,6 +70,8 @@ def failed(user):
 def allowed(user):
     if not user:
         raise ValueError("Check your sign-in details or verification code.")
+    if user["blocked"] or user["removed"]:
+        raise ValueError("Account unavailable. Contact the administrator.")
     if user["retry_at"] > time.time():
         raise ValueError("Please wait two minutes before trying again.")
 
@@ -96,6 +108,9 @@ def finish(user, dest):
     g.db.execute("UPDATE users SET failures=0,retry_at=0 WHERE id=?", (user["id"],))
     session.clear()
     session["user"] = user["id"]
+    session["version"] = user["session_version"]
+    if user["is_admin"]:
+        return redirect("/admin",303)
     return redirect("/manage" if user["organization_id"] else dest, 303)
 
 
@@ -144,6 +159,9 @@ def account(mode):
         return render_template("account.html", mode=mode, next_page=dest)
     if mode == "verify":
         user = g.db.execute("SELECT * FROM users WHERE id=?", (session["pending"],)).fetchone()
+        if not user or session.get("pending_version") != user["session_version"]:
+            session.clear()
+            return redirect("/signin")
         verify(user)
         return finish(user, session["dest"])
     email = request.form.get("email", "").strip().lower()
@@ -173,6 +191,6 @@ def account(mode):
         failed(user)
     elif user["totp"]:
         session.clear()
-        session.update(pending=user["id"], until=time.time()+300, dest=dest)
+        session.update(pending=user["id"], pending_version=user["session_version"], until=time.time()+300, dest=dest)
         return redirect("/verify")
     return finish(user, dest)

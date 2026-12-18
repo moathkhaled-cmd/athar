@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "vendor"))
 from accounts import account, contact, upgrade
 from guide import answer
+from admin import admin_panel, create_admin
 from flask import Flask, abort, flash, g, redirect, render_template, request, session
 from werkzeug.security import generate_password_hash
 from database.demo import book_drive, cancel_booking, fulfill_request, receive_offer, write_transaction
@@ -53,9 +54,16 @@ def load_account():
     if request.endpoint == "static":
         return
     g.db = connect()
-    g.user = g.db.execute("""SELECT u.id,u.name,u.phone,u.city,u.organization_id,o.kind,o.name AS organization
+    g.user = g.db.execute("""SELECT u.id,u.name,u.phone,u.city,u.organization_id,u.is_admin,
+                            u.can_offer,u.can_request,u.can_book,u.session_version,
+                            CASE WHEN u.is_admin THEN 'admin' ELSE o.kind END AS kind,o.name AS organization
                             FROM users u LEFT JOIN organizations o ON o.id=u.organization_id
-                            WHERE u.id=?""", (session.get("user"),)).fetchone()
+                            WHERE u.id=? AND u.blocked=0 AND u.removed=0 AND u.session_version=?""",
+                            (session.get("user"),session.get("version",0))).fetchone()
+    if session.get("user") and not g.user:
+        session.clear()
+        flash("Sign in again to continue.", "error")
+        return redirect("/signin",303)
     g.token = session.setdefault("token", secrets.token_hex(24))
     if request.method == "POST" and request.form.get("token") != g.token:
         abort(400, "Please refresh this page and try again.")
@@ -90,6 +98,8 @@ def number(name, minimum=1):
 
 def done(message, path):
     flash(message)
+    if path=="/manage" and g.user and g.user["is_admin"] and g.get("org"):
+        path = f"/manage?org={g.org['id']}"
     return redirect(path, 303)
 
 
@@ -98,9 +108,12 @@ def invalid(error):
     flash(str(error), "error")
     if request.path in ("/signin", "/register", "/help", "/settings", "/verify", "/recover"):
         return redirect(request.full_path, 303)
+    if g.get("org") and g.user["is_admin"]:
+        return redirect(f"/manage?org={g.org['id']}",303)
     return redirect("/manage" if g.user and g.user["kind"] else "/", 303)
 
 
+app.add_url_rule("/admin", view_func=admin_panel, methods=["GET","POST"])
 app.add_url_rule("/<mode>", view_func=account, methods=["GET","POST"])
 
 
@@ -138,6 +151,8 @@ def help_form():
         return redirect("/signin?next=/help")
     if g.user["kind"]:
         return redirect("/manage")
+    if not g.user["can_request"]:
+        return done("Request access is disabled for your account.", "/activity")
     if request.method == "POST":
         result = g.db.execute("""INSERT INTO help_requests(user_id,kit_id,quantity,phone,location,coordinates)
                                  SELECT ?,id,?,?,?,? FROM kits WHERE id=? AND active=1""",
@@ -160,6 +175,8 @@ def respond(post):
         abort(403)
     user = g.user["id"]
     action = field("action")
+    if (action == "offer" and not g.user["can_offer"]) or (action == "book" and not g.user["can_book"]):
+        abort(403)
     if action == "offer":
         quantity = number("quantity")
         result = g.db.execute("""INSERT INTO responses(post_id,user_id,status,offered_quantity,phone,location,coordinates,created)
@@ -199,6 +216,13 @@ def manage():
     if not g.user or not g.user["kind"]:
         abort(403)
     org = g.user["organization_id"]
+    if g.user["is_admin"]:
+        org = request.args.get("org", type=int)
+        if not org:
+            return redirect("/admin")
+    g.org = g.db.execute("SELECT * FROM organizations WHERE id=?", (org,)).fetchone()
+    if not g.org:
+        abort(404)
     if request.method == "POST":
         action = field("action")
         if action == "close":
@@ -207,7 +231,7 @@ def manage():
             if not result.rowcount:
                 abort(403)
             return done("Post closed.", "/manage")
-        if g.user["kind"] == "hospital":
+        if g.org["kind"] == "hospital":
             return hospital_action(action, org)
         return charity_action(action, org)
     return render_template("manage.html",
@@ -290,9 +314,9 @@ def charity_action(action, org):
             (SELECT id FROM kits WHERE organization_id=?)""", (record, org))
         if changed.rowcount:
             return done("Delivery update sent.", "/manage")
-    if action == "receive" and receive_offer(g.db, record, g.user["id"], number("quantity")):
+    if action == "receive" and receive_offer(g.db, record, g.user["id"], number("quantity"), org):
         return done("Delivery recorded and offer closed.", "/manage")
-    if action == "fulfill" and fulfill_request(g.db, record, g.user["id"]):
+    if action == "fulfill" and fulfill_request(g.db, record, g.user["id"], org):
         return done("Handover recorded. Stock updated.", "/manage")
     if action in ("approve", "decline"):
         result = g.db.execute("""UPDATE help_requests SET status=?,
@@ -309,6 +333,7 @@ initialize()
 db = connect()
 with write_transaction(db):
     upgrade(db)
+    create_admin(db, DB.with_suffix(".admin.txt"))
 db.close()
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.getenv("ATHAR_PORT", "5088")))

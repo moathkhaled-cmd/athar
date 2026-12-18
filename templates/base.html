@@ -16,8 +16,8 @@
 <div class="links">
 <a href="/" class="{{ 'current' if request.path=='/' }}">Home</a>
 <a href="/#needs">Give Help</a>
-{% if not g.user or not g.user.kind %}<a href="/help" class="{{ 'current' if request.path=='/help' }}">Request Help</a>{% endif %}
-{% if g.user %}<a href="{{ '/manage' if g.user.kind else '/activity' }}" class="{{ 'current' if request.path in ['/activity','/manage'] }}">{{ 'Manage' if g.user.kind else 'My Activity' }}</a>
+{% if not g.user or (not g.user.kind and g.user.can_request) %}<a href="/help" class="{{ 'current' if request.path=='/help' }}">Request Help</a>{% endif %}
+{% if g.user and g.user.is_admin %}<a class="current" href="/admin">Dashboard</a>{% elif g.user %}<a href="{{ '/manage' if g.user.kind else '/activity' }}" class="{{ 'current' if request.path in ['/activity','/manage'] }}">{{ 'Manage' if g.user.kind else 'My Activity' }}</a>
 {% else %}<button data-open="how">How It Works</button>{% endif %}
 </div>
 <div class="account">
@@ -30,7 +30,7 @@
 <main>{% block body %}{% endblock %}</main>
 <dialog id="how"><button class="x" aria-label="Close" data-close>×</button><h2>How it works</h2>
 <p>Choose an appeal and offer supplies, or reserve a place at a hospital blood drive.</p>
-<p>To ask for help, select a charity’s kit and enter the quantity you need. Only you and that charity can view the request.</p>
+<p>To ask for help, select a charity’s kit and enter the quantity you need. You, the charity and ATHAR administrators can view the request.</p>
 <p>Sign in to follow your offers, requests and bookings in My Activity.</p></dialog>
 <button id="ask" data-open="chat" aria-label="Ask ATHAR"><i class="bi bi-chat-dots"></i> Ask ATHAR</button>
 <dialog id="chat"><button class="x" data-close aria-label="Close">×</button><h3>ATHAR assistant</h3>

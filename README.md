@@ -65,3 +65,14 @@ Use the app at http://127.0.0.1:5088. Try the following with fictional informati
 The assistant in guide.py uses a small local classifier to select approved answers. It cannot access personal records, change orders or return arbitrary model text. No paid service is required.
 
 For optional local model routing, set ATHAR_MODEL to an installed model name before starting Flask. The adapter uses a local chat completions endpoint at http://127.0.0.1:11434/v1/chat/completions and supports ATHAR_API_KEY in the server environment if the local service requires it. It sends only recognized topic words. Never put keys in demo.js or the public repository.
+
+## Administrator walkthrough
+
+1. Run the Flask app and open /signin. The first launch creates a random password and saves the initial sign-in details next to the database in athar.admin.txt. Keep this file private. After changing the password, the original file is out of date. In the separate browser demo, use the Administrator role with fictional data only.
+2. Open Dashboard. The figures count unblocked accounts, charities, goods offers and help requests. The ring shows the percentage of goods offers marked received, including partial deliveries. The item total uses actual receipts. Blood bookings appear under Orders separately from the goods totals.
+3. Choose Add charity. Name the charity, then enter a kit name and quantities for at least one item. A kit defines the supplies needed for one handover. Creating it adds no stock.
+4. In Users, choose Manage. A member can offer items, request help or book drives according to the checked permissions. Charity and hospital staff work within one organization. Administrators manage all organizations and can read private requests. Use a Pakistani mobile such as 0300 1234567 or +92 300 1234567.
+5. Block keeps a reversible record. Remove requires the account email and clears identifying fields while keeping transactions under Former member. Resolve open handovers first. Changes invalidate earlier sessions. An administrator cannot block, remove or demote their own account.
+6. Select a row in Orders or Requests to open its organization and update progress. Recording a receipt adds stock. Confirming handover subtracts the kit contents.
+
+Run `python test_admin.py` to verify the permissions and main workflows on a temporary database.

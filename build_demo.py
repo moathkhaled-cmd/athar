@@ -5,7 +5,7 @@ from importlib.util import find_spec
 
 root = Path(__file__).parent
 with ZipFile(root / "demo.zip", "w", ZIP_DEFLATED) as bundle:
-    for pattern in ("app.py", "accounts.py", "guide.py", "templates/*.html", "database/*.sql", "database/demo.py"):
+    for pattern in ("app.py", "accounts.py", "admin.py", "guide.py", "templates/*.html", "database/*.sql", "database/demo.py"):
         for path in root.glob(pattern):
             bundle.write(path, path.relative_to(root))
     for module in ("flask", "werkzeug", "jinja2", "markupsafe", "click", "itsdangerous", "blinker"):

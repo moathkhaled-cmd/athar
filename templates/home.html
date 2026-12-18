@@ -3,7 +3,7 @@
 <section class="hero"><div><h1>Neighbors Supporting<br>Our Community</h1>
 <p>Give what you can, request what you need,<br> and support local needs together.</p>
 <div class="actions"><a class="btn" href="#needs"><i class="bi bi-gift"></i> Give Help</a>
-<a class="btn secondary" href="{{ '/manage' if g.user and g.user.kind else '/help' }}"><i class="bi bi-plus-lg"></i> {{ 'Manage' if g.user and g.user.kind else 'Request Help' }}</a></div></div></section>
+{% if not g.user or g.user.kind or g.user.can_request %}<a class="btn secondary" href="{{ '/manage' if g.user and g.user.kind else '/help' }}"><i class="bi bi-plus-lg"></i> {{ 'Manage' if g.user and g.user.kind else 'Request Help' }}</a>{% endif %}</div></div></section>
 <section class="board" id="needs">
 <div class="heading"><div><h2>Community Needs</h2><p>Open appeals from local charities and hospitals.</p></div>
 <div class="filters"><button data-filter="all" aria-pressed="true">All Needs</button>
@@ -31,6 +31,7 @@
 <div class="actions">
 {% if g.user and g.user.kind %}<a class="btn green" href="/manage">Manage</a>
 {% elif booked %}<a class="btn green" href="/activity">View booking</a>
+{% elif g.user and ((goods and not g.user.can_offer) or (not goods and not g.user.can_book)) %}<button disabled>Access restricted</button>
 {% else %}<button class="green" data-open="give{{ p.id }}" {{ 'disabled' if not goods and not p.places_left }}>
 <i class="bi bi-{{ 'gift' if goods else 'calendar-check' }}"></i> {{ 'Give Items' if goods else ('Reserve a Place' if p.places_left else 'Full') }}</button>{% endif %}
 <button class="secondary" data-open="info{{ p.id }}">View Details</button></div>
@@ -48,6 +49,6 @@
 </dialog>{% endfor %}
 {% endfor %}</div>
 <p id="empty" {{ 'hidden' if posts }}>There are no open appeals in this category.</p>
-<aside><i class="bi bi-shield-check"></i> <strong>Privacy</strong> Only you and the charity you choose can see your help request.</aside>
+<aside><i class="bi bi-shield-check"></i> <strong>Privacy</strong> Help requests are visible to you, your charity and ATHAR administrators.</aside>
 </section>
 {% endblock %}

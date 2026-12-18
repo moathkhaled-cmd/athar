@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Request help{% endblock %}
 {% block body %}<section class="panel narrow"><h2>Request help</h2>
-<p>Only you and the selected charity can see this request.</p>
+<p>You, the selected charity and ATHAR administrators can see this request.</p>
 {% if kits %}<form method="post">{{ token() }}
 <label>Charity and kit<select name="kit" id="kit">{% for k in kits %}<option value="{{ k.id }}" data-contents="{{ k.contents }}">{{ k.charity }} · {{ k.name }}</option>{% endfor %}</select></label>
 <aside id="contents">{{ kits[0].contents }}</aside>

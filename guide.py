@@ -19,7 +19,7 @@ GUIDE = [
     ("security password authenticator verification code login sign two step reset forgot account",
      "In Account, set up an authenticator and save your recovery code. Forgot password accepts a current authenticator code or the recovery code for enrolled accounts."),
     ("privacy private contact phone address city update personal number details",
-     "Account saves contact defaults. Check the phone and location on each form. They appear to you and the selected charity. Use fictional details in this demo."),
+     "Account saves contact defaults. Check the phone and location on each form. They appear to you, the selected charity and administrators. Use fictional details in this demo."),
     ("manage inventory capacity stock received approve fulfill kits charity staff handover",
      "Charity staff use Manage to record deliveries and approve requests. Confirm handover when supplies change hands. Kit capacity follows the item with the fewest complete sets.")
 ]
