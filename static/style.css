@@ -100,6 +100,11 @@ body{padding-bottom:86px}
 main .panel,details[open] form,.tracking{animation:enter .32s ease-out}
 .page>h3{margin:30px 0 14px}
 .tracking{display:block;padding:22px;margin-bottom:16px}
+nav.activity-tabs{margin:22px 0;padding:5px;min-height:0;background:#eaf0f3;border-radius:14px;gap:4px;flex-wrap:wrap}
+.activity-tabs a{flex:1;text-align:center;color:var(--ink);padding:11px 9px;border-radius:10px;font-size:15px;font-weight:650}
+.activity-tabs a:hover{background:white}
+.activity-tabs a[aria-current]{background:var(--ink);color:white}
+.next-step{color:#36593b;font-size:15px}
 .tracking h3{margin:8px 0}
 .tracking small,.pin-note{color:#4b5e69;font-size:14px}
 .timeline{list-style:none;display:flex;padding:0;gap:8px;margin:18px 0}

@@ -38,3 +38,10 @@ VALUES (7, 2, 'City Hospital blood drive', 'blood_drive', 20, '2027-01-12 10:00'
 INSERT INTO kits (id, organization_id, name) VALUES (1, 1, 'School kit');
 INSERT INTO kit_requirements VALUES (1, 1, 1), (1, 2, 5), (1, 3, 3), (1, 4, 1), (1, 5, 1);
 INSERT INTO help_requests (user_id, kit_id, quantity, status) VALUES (2, 1, 1, 'pending');
+-- Additional classroom kits use existing supplies. No receipts are invented.
+INSERT INTO kits (id, organization_id, name) VALUES
+    (2, 1, 'Writing kit'), (3, 1, 'Exam kit'), (4, 3, 'Notebook kit');
+INSERT INTO kit_requirements VALUES
+    (2, 2, 2), (2, 3, 3),
+    (3, 3, 2), (3, 5, 1),
+    (4, 2, 3), (4, 3, 1);

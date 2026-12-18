@@ -1,18 +1,29 @@
 {% extends 'base.html' %}
 {% from 'track.html' import location, timeline %}
 {% block title %}My activity{% endblock %}
-{% block body %}<section class="page"><div class="heading"><h2>My Activity</h2><a class="btn secondary" href="/activity"><i class="bi bi-arrow-clockwise"></i> Refresh status</a></div>
-<p>Updates come from the organization. Maps show the handover location.</p>
+{% block body %}<section class="page"><div class="heading"><h2>My Activity</h2><a class="btn secondary" href="{{ request.full_path }}"><i class="bi bi-arrow-clockwise"></i> Refresh status</a></div>
+{% set view=request.args.get('view','all') %}
+<nav class="activity-tabs" aria-label="Activity filters">
+{% for key,label,total in [('all','All activity',requests|length + responses|length),('requests','Help requests',requests|length),('donations','Donations & bookings',responses|length)] %}
+<a href="/activity?view={{ key }}" {% if view==key %}aria-current="page"{% endif %}>{{ label }} ({{ total }})</a>
+{% endfor %}</nav>
+{% if view!='donations' %}
 <h3>Private requests</h3>
 {% for r in requests %}<article class="tracking"><small>REQ-{{ '%04d'|format(r.id) }} · {{ r.charity }}</small>
 <h3>{{ r.quantity }} × {{ r.kit }}</h3>
+<p class="next-step">{% if r.status=='pending' %}<b>Pending review</b> · {{ r.charity }} or an administrator can approve or decline this request.
+{% elif r.status=='approved' %}{{ 'Out for delivery' if r.dispatched else 'Approved' }} · {{ r.charity }} will confirm the handover.
+{% else %}{{ r.status|capitalize }}{% endif %}</p>
 {% if r.status=='declined' %}{{ timeline([('Submitted',r.requested_at),('Declined',r.declined_at or true)]) }}
 {% else %}{{ timeline([('Submitted',r.requested_at),('Approved',r.approved_at or r.status in ['approved','fulfilled']),('Out for delivery',r.dispatched),('Handed over',r.fulfilled_at)]) }}{% endif %}
 {{ location(r) }}</article>{% else %}<p><a href="/help">Request help</a></p>{% endfor %}
+{% endif %}
+{% if view!='requests' %}
 <h3>Donations and bookings</h3>
 {% for r in responses %}<article class="tracking"><small>{{ 'DON' if r.offered_quantity else 'DRV' }}-{{ '%04d'|format(r.id) }}</small><h3>{{ r.title }}</h3>
+<p class="next-step">{{ r.organization }}{% if r.status=='offered' %} · {{ 'Pickup arranged. Waiting for the charity to record receipt.' if r.scheduled else 'Donation offered. Waiting for the charity to arrange pickup or record receipt.' }}{% endif %}</p>
 {% if r.offered_quantity %}{{ timeline([('Offered ' ~ r.offered_quantity,r.created or true),('Pickup arranged',r.scheduled),('Received ' ~ (r.received_quantity or ''),r.received_at)]) }}
 {{ location(r) }}
 {% else %}<p>{{ r.drive_at }} · {{ r.venue }}</p><b>{{ 'Attended' if r.attended_at else ('Drive closed' if r.closed and r.status=='booked' else r.status|capitalize) }}</b>
 {% if r.status=='booked' and not r.closed and not r.attended_at %}<form method="post" action="/respond/{{ r.post_id }}">{{ token() }}<button class="secondary" name="action" value="cancel">Cancel booking</button></form>{% endif %}{% endif %}</article>
-{% else %}<a href="/#needs">Browse open needs</a>{% endfor %}</section>{% endblock %}
+{% else %}<a href="/#needs">Browse open needs</a>{% endfor %}{% endif %}</section>{% endblock %}

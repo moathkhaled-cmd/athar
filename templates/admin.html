@@ -10,6 +10,7 @@
 {% macro control(id) %}{{ token() }}<input type="hidden" name="id" value="{{ id }}">{% endmacro %}
 {% macro list_records(records, category) %}
 {% set is_order = category=='order' %}
+{% if records %}<p>{{ 'Select an order to update pickup, receipt or attendance.' if is_order else 'Select a request to review details, approve, decline or confirm delivery.' }}</p>{% endif %}
 {% for r in records %}
 <a class="task" href="/manage?org={{ r.organization_id }}#{{ category }}-{{ r.id }}" data-search>
 <i class="bi bi-{{ 'heart-pulse' if r.kind=='blood_drive' else ('box-seam' if is_order else 'inbox') }}"></i>

@@ -3,7 +3,8 @@
 {% block body %}<section class="panel narrow"><h2>Request help</h2>
 <p>You, the selected charity and ATHAR administrators can see this request.</p>
 {% if kits %}<form method="post">{{ token() }}
-<label>Charity and kit<select name="kit" id="kit">{% for k in kits %}<option value="{{ k.id }}" data-contents="{{ k.contents }}">{{ k.charity }} · {{ k.name }}</option>{% endfor %}</select></label>
-<aside id="contents">{{ kits[0].contents }}</aside>
+<label>Charity<select id="charity">{% for k in kits|unique(attribute='organization_id') %}<option value="{{ k.organization_id }}">{{ k.charity }}</option>{% endfor %}</select></label>
+<label>Kit<select name="kit" id="kit" required>{% for k in kits %}<option value="{{ k.id }}" data-org="{{ k.organization_id }}" data-contents="{{ k.contents }}" data-stock="{{ k.kits_available }}">{{ k.name }} · {{ k.charity }}</option>{% endfor %}</select></label>
+<aside id="contents">{{ kits[0].contents }}</aside><p id="availability" aria-live="polite"></p>
 <label>Number of kits<input type="number" name="quantity" min="1" value="1" required></label>
 {% set handover=true %}{% include "contact.html" %}<button>Send private request</button></form>{% else %}No kits are available for requests today.{% endif %}</section>{% endblock %}

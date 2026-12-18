@@ -23,9 +23,25 @@ for (const button of document.querySelectorAll("[data-dismiss]")) {
 
 const kit = document.querySelector("#kit");
 if (kit) {
-  kit.onchange = () => {
-    document.querySelector("#contents").textContent = kit.selectedOptions[0].dataset.contents;
+  const charity = document.querySelector("#charity");
+  const choices = Array.from(kit.options);
+  const quantity = kit.form.elements.quantity;
+  function showKit() {
+    const info = kit.selectedOptions[0].dataset;
+    document.querySelector("#contents").textContent = info.contents;
+    const stock = Number(info.stock);
+    document.querySelector("#availability").textContent = stock + " kits in stock. " +
+      (stock < quantity.valueAsNumber ? "You can still request help, but delivery will need more supplies."
+                                      : "The charity reviews each request before delivery.");
+  }
+  charity.onchange = () => {
+    kit.replaceChildren(...choices.filter(item => item.dataset.org === charity.value));
+    kit.selectedIndex = 0;
+    showKit();
   };
+  quantity.oninput = showKit;
+  kit.onchange = showKit;
+  charity.onchange();
 }
 
 for (const form of document.querySelectorAll(".receipt")) {

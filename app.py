@@ -159,11 +159,11 @@ def help_form():
                               (g.user["id"], number("quantity"), *contact(), number("kit")))
         if not result.rowcount:
             raise ValueError("Choose an available kit.")
-        return done("Your request was sent privately to the charity.", "/activity")
-    kits = rows("""SELECT k.*,o.name AS charity,group_concat(kr.quantity_per_kit || ' × ' || i.name, ', ') AS contents
+        return done(f"Request REQ-{result.lastrowid:04d} sent. Awaiting charity review.", "/activity?view=requests")
+    kits = rows("""SELECT k.*,o.name AS charity,c.kits_available,group_concat(kr.quantity_per_kit || ' × ' || i.name, ', ') AS contents
                    FROM kits k JOIN organizations o ON k.organization_id=o.id
                    JOIN kit_requirements kr ON kr.kit_id=k.id JOIN items i ON i.id=kr.item_id
-                   WHERE k.active=1 GROUP BY k.id""")
+                   JOIN kit_capacity c ON c.kit_id=k.id WHERE k.active=1 GROUP BY k.id ORDER BY o.name,k.id""")
     return render_template("help.html", kits=kits)
 
 
@@ -185,7 +185,7 @@ def respond(post):
                               (user, quantity, *contact(), post, quantity))
         if not result.rowcount:
             raise ValueError("Check the remaining quantity on this appeal.")
-        return done("Offer sent. The charity will confirm the delivery.", "/activity")
+        return done(f"Donation DON-{result.lastrowid:04d} offered. The charity will confirm receipt.", "/activity?view=donations")
     if action == "book" and book_drive(g.db, post, user):
         return done("Your place is reserved.", "/activity")
     if action == "cancel" and cancel_booking(g.db, post, user):
@@ -196,8 +196,8 @@ def respond(post):
 REQUESTS = """SELECT h.*,u.name AS person,k.name AS kit,o.name AS charity
               FROM help_requests h JOIN users u ON u.id=h.user_id
               JOIN kits k ON k.id=h.kit_id JOIN organizations o ON k.organization_id=o.id """
-RESPONSES = """SELECT r.*,p.title,p.closed,p.venue,p.drive_at,u.name AS person
-               FROM responses r JOIN users u ON u.id=r.user_id JOIN posts p ON p.id=r.post_id """
+RESPONSES = """SELECT r.*,p.title,p.closed,p.venue,p.drive_at,o.name AS organization,u.name AS person
+               FROM responses r JOIN users u ON u.id=r.user_id JOIN posts p ON p.id=r.post_id JOIN organizations o ON o.id=p.organization_id """
 
 
 @app.get("/activity")
