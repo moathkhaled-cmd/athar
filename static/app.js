@@ -1,11 +1,30 @@
-(() => {
+function initAthar() {
+const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+const main = document.querySelector("main");
+if (main && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  main.onpointermove = event => {
+    if (!motion.matches) return;
+    const card = event.target.closest(".cards article, .metrics a, .tracking");
+    if (!card) return;
+    const bounds = card.getBoundingClientRect();
+    card.style.setProperty("--light-x", (event.clientX - bounds.left) + "px");
+    card.style.setProperty("--light-y", (event.clientY - bounds.top) + "px");
+  };
+}
 const filters = document.querySelectorAll("[data-filter]");
 const cards = document.querySelectorAll("[data-type]");
 for (const button of filters) {
   button.addEventListener("click", () => {
+    if (button.getAttribute("aria-pressed") === "true") return;
     for (const filter of filters) filter.setAttribute("aria-pressed", filter === button);
     for (const card of cards) {
       card.hidden = button.dataset.filter !== "all" && button.dataset.filter !== card.dataset.type;
+    }
+    if (motion.matches) {
+      for (const card of cards) {
+        if (!card.hidden) card.animate([{opacity:.5, transform:"translateY(7px)"}, {opacity:1, transform:"none"}],
+          {duration:250, easing:"ease-out"});
+      }
     }
     document.querySelector("#empty").hidden = Array.from(cards).some(card => !card.hidden);
   });
@@ -306,4 +325,5 @@ window.onpageshow = event => {
     location.reload();
   }
 };
-})();
+}
+if (!document.getElementById("view")) initAthar();

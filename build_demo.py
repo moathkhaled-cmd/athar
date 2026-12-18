@@ -26,7 +26,7 @@ for asset in ("demo.zip", "browser.py", "worker.js", "demo.js", "static/app.js",
 version = digest.hexdigest()[:12]
 index = root / "index.html"
 html = index.read_text(encoding="utf8")
-for asset in ("demo.js", "static/style.css"):
+for asset in ("demo.js", "static/style.css", "static/app.js"):
     pattern = re.escape(asset) + r"(?:[?]v=[a-f0-9]+)?"
     html = re.sub(pattern, asset + "?v=" + version, html)
 index.write_text(html, encoding="utf8")

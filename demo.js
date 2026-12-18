@@ -37,21 +37,33 @@ worker.onmessage = ({data}) => {
   }
   page = data.path;
   role.value = data.role;
-  role.disabled = false;
   const doc = new DOMParser().parseFromString(data.html.replaceAll('src="/static/', 'src="static/'), "text/html");
-  document.title = doc.title;
-  view.replaceChildren(...doc.body.childNodes);
-  view.inert = false;
-  view.setAttribute("aria-busy", "false");
-  const script = document.createElement("script");
-  script.src = "static/app.js" + release;
-  view.append(script);
-  const target = document.getElementById(anchor.slice(1));
-  if (target) {
-    target.classList.add("focused");
-    target.scrollIntoView();
+  const targetId = anchor.slice(1);
+  function showPage() {
+    role.disabled = false;
+    document.title = doc.title;
+    view.replaceChildren(...doc.body.childNodes);
+    view.inert = false;
+    view.setAttribute("aria-busy", "false");
+    const target = document.getElementById(targetId);
+    if (target) {
+      target.classList.add("focused");
+      target.scrollIntoView({behavior:"instant"});
+    } else {
+      window.scrollTo({top:0, behavior:"instant"});
+    }
+    initAthar();
+  }
+  // Capture the old screen before swapping it, keeping the header steady.
+  const motion = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  if (motion && document.startViewTransition && view.querySelector("main")) {
+    document.startViewTransition(showPage);
   } else {
-    window.scrollTo(0, 0);
+    showPage();
+    if (motion) view.querySelector("main")?.animate(
+      [{opacity:.4, transform:"translateY(9px)"}, {opacity:1, transform:"none"}],
+      {duration:270, easing:"ease-out"}
+    );
   }
 };
 

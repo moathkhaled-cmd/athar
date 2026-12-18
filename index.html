@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Test ATHAR · Community donations</title>
 <link rel="stylesheet" href="static/icons/bootstrap-icons.min.css">
-<link rel="stylesheet" href="static/style.css?v=1716ec15145d">
+<link rel="stylesheet" href="static/style.css?v=a1428be53aaa">
 <style>
 #tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#e5efdf;color:#213927;padding:10px 3%;font-size:14px}
 #tools select,#tools button{width:auto;padding:6px 12px;font-size:14px}
@@ -16,9 +16,11 @@
 #loading{padding:7vh 5vw;max-width:660px;margin:auto}
 #loading img{width:100%;border-radius:18px;margin-bottom:22px}
 #loading progress{width:100%}
-#view[aria-busy=true]{opacity:.65}
+#view[aria-busy=true] header:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#bcf7c2,transparent);animation:loadingBeam .9s linear .15s infinite both}
+@keyframes loadingBeam{from{transform:scaleX(0);opacity:0}50%{opacity:1}to{transform:scaleX(1);opacity:0}}
 </style>
-<script src="demo.js?v=1716ec15145d" defer></script>
+<script src="static/app.js?v=a1428be53aaa" defer></script>
+<script src="demo.js?v=a1428be53aaa" defer></script>
 </head>
 <body>
 <div id="tools">
