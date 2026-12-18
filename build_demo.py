@@ -1,4 +1,6 @@
 """Package only classroom source and pure Python dependencies for GitHub Pages."""
+import hashlib
+import re
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from importlib.util import find_spec
@@ -16,3 +18,15 @@ with ZipFile(root / "demo.zip", "w", ZIP_DEFLATED) as bundle:
             bundle.write(metadata, metadata.relative_to(directory.parent))
         for license_file in directory.parent.glob(module + "-*.dist-info/**/LICENSE*"):
             bundle.write(license_file, "licenses/" + module + "/" + license_file.name)
+
+# A release-specific URL keeps browsers from mixing older templates with new scripts.
+digest = hashlib.sha256()
+for asset in ("demo.zip", "browser.py", "worker.js", "demo.js", "static/app.js", "static/style.css"):
+    digest.update((root / asset).read_bytes())
+version = digest.hexdigest()[:12]
+index = root / "index.html"
+html = index.read_text(encoding="utf8")
+for asset in ("demo.js", "static/style.css"):
+    pattern = re.escape(asset) + r"(?:[?]v=[a-f0-9]+)?"
+    html = re.sub(pattern, asset + "?v=" + version, html)
+index.write_text(html, encoding="utf8")

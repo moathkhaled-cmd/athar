@@ -1,4 +1,6 @@
-const worker = new Worker("worker.js");
+// Keep the worker and its Python templates on the same release as this page.
+const release = new URL(document.currentScript.src).search;
+const worker = new Worker("worker.js" + release);
 const view = document.getElementById("view");
 const role = document.getElementById("role");
 const guide = document.getElementById("guide");
@@ -7,6 +9,10 @@ let anchor = "";
 
 function navigate(path, fields, account) {
   const url = new URL(path, location.origin);
+  if (url.pathname === "/" && url.hash === "#needs") {
+    url.pathname = "/give";
+    url.hash = "";
+  }
   anchor = url.hash;
   role.disabled = true;
   view.inert = true;
@@ -38,7 +44,7 @@ worker.onmessage = ({data}) => {
   view.inert = false;
   view.setAttribute("aria-busy", "false");
   const script = document.createElement("script");
-  script.src = "static/app.js";
+  script.src = "static/app.js" + release;
   view.append(script);
   const target = document.getElementById(anchor.slice(1));
   if (target) {

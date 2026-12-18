@@ -4,8 +4,8 @@ async function start() {
   importScripts(cdn + "pyodide.js");
   const runtime = await loadPyodide({indexURL: cdn});
   const [archive, bridge] = await Promise.all([
-    fetch("demo.zip").then(response => response.arrayBuffer()),
-    fetch("browser.py").then(response => response.text()),
+    fetch("demo.zip" + self.location.search).then(response => response.arrayBuffer()),
+    fetch("browser.py" + self.location.search).then(response => response.text()),
     runtime.loadPackage(["sqlite3", "ssl", "hashlib"])
   ]);
   runtime.unpackArchive(new Uint8Array(archive), "zip");
