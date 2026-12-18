@@ -163,7 +163,7 @@ def help_form():
     kits = rows("""SELECT k.*,o.name AS charity,c.kits_available,group_concat(kr.quantity_per_kit || ' × ' || i.name, ', ') AS contents
                    FROM kits k JOIN organizations o ON k.organization_id=o.id
                    JOIN kit_requirements kr ON kr.kit_id=k.id JOIN items i ON i.id=kr.item_id
-                   JOIN kit_capacity c ON c.kit_id=k.id WHERE k.active=1 GROUP BY k.id ORDER BY o.name,k.id""")
+                   JOIN free_kits c ON c.kit_id=k.id WHERE k.active=1 GROUP BY k.id ORDER BY o.name,k.id""")
     return render_template("help.html", kits=kits)
 
 
@@ -193,7 +193,7 @@ def respond(post):
     raise ValueError("This booking is unavailable. Check your activity.")
 
 
-REQUESTS = """SELECT h.*,u.name AS person,k.name AS kit,o.name AS charity
+REQUESTS = """SELECT h.*, (SELECT kits_available FROM free_kits WHERE kit_id=h.kit_id) AS remaining,u.name AS person,k.name AS kit,o.name AS charity
               FROM help_requests h JOIN users u ON u.id=h.user_id
               JOIN kits k ON k.id=h.kit_id JOIN organizations o ON k.organization_id=o.id """
 RESPONSES = """SELECT r.*,p.title,p.closed,p.venue,p.drive_at,o.name AS organization,u.name AS person
@@ -238,7 +238,7 @@ def manage():
         posts=rows(POSTS + "WHERE p.organization_id=? ORDER BY p.id DESC", org),
         offers=rows(RESPONSES + "WHERE p.organization_id=? ORDER BY r.id DESC", org),
         requests=rows(REQUESTS + "WHERE k.organization_id=? ORDER BY h.id DESC", org),
-        kits=rows("""SELECT k.*,c.kits_available FROM kits k JOIN kit_capacity c ON k.id=c.kit_id
+        kits=rows("""SELECT k.*,c.kits_available FROM kits k JOIN free_kits c ON k.id=c.kit_id
                      WHERE k.organization_id=? AND k.active=1""", org),
         items=rows("""SELECT i.*,coalesce(s.available,0) AS available FROM items i
                       LEFT JOIN item_stock s ON s.item_id=i.id AND s.organization_id=?""", org))
@@ -255,6 +255,7 @@ def hospital_action(action, org):
                      (org, field("title"), number("limit"), field("venue"), date.strftime("%Y-%m-%d %H:%M")))
         return done("Blood drive published.", "/manage")
     if action == "attend":
+        check_participant("responses", number("id"))
         result = g.db.execute("""UPDATE responses SET attended_at=CURRENT_TIMESTAMP
                                  WHERE id=? AND status='booked' AND attended_at IS NULL
                                  AND post_id IN (SELECT id FROM posts WHERE organization_id=?)""",
@@ -302,31 +303,73 @@ def charity_action(action, org):
         result = g.db.execute("UPDATE kits SET active=0 WHERE id=? AND organization_id=?", (record, org))
         if result.rowcount:
             return done("Kit retired. Existing requests keep their contents.", "/manage")
+    if action in ("schedule","receive"):
+        check_participant("responses", record)
     if action == "schedule":
         changed = g.db.execute("""UPDATE responses SET scheduled=CURRENT_TIMESTAMP
             WHERE id=? AND scheduled IS NULL AND status='offered' AND post_id IN
             (SELECT id FROM posts WHERE organization_id=?)""", (record, org))
         if changed.rowcount:
             return done("Pickup arranged.", "/manage")
-    if action == "dispatch":
-        changed = g.db.execute("""UPDATE help_requests SET dispatched=CURRENT_TIMESTAMP
-            WHERE id=? AND dispatched IS NULL AND status='approved' AND kit_id IN
-            (SELECT id FROM kits WHERE organization_id=?)""", (record, org))
-        if changed.rowcount:
-            return done("Delivery update sent.", "/manage")
     if action == "receive" and receive_offer(g.db, record, g.user["id"], number("quantity"), org):
         return done("Delivery recorded and offer closed.", "/manage")
-    if action == "fulfill" and fulfill_request(g.db, record, g.user["id"], org):
-        return done("Handover recorded. Stock updated.", "/manage")
-    if action in ("approve", "decline"):
-        result = g.db.execute("""UPDATE help_requests SET status=?,
-                                 approved_at=CASE WHEN ?='approve' THEN CURRENT_TIMESTAMP END,
-                                 declined_at=CASE WHEN ?='decline' THEN CURRENT_TIMESTAMP END WHERE id=? AND status='pending'
-                                 AND kit_id IN (SELECT id FROM kits WHERE organization_id=?)""",
-                              ("approved" if action == "approve" else "declined", action, action, record, org))
-        if result.rowcount:
-            return done("Request updated.", "/manage")
+    if action in ("approve", "decline", "dispatch", "fulfill"):
+        return review_request(record, action, org)
     raise ValueError("Check the record status, available stock and quantity.")
+
+
+def check_participant(table, record):
+    # Only internal callers choose between these two tables.
+    if table not in ("responses", "help_requests"):
+        abort(400)
+    owner = g.db.execute(f"SELECT u.id,u.removed FROM {table} t JOIN users u ON u.id=t.user_id WHERE t.id=?",
+                         (record,)).fetchone()
+    if not owner or owner["id"] == g.user["id"] or owner["removed"]:
+        raise ValueError("A different staff account and a valid member are required.")
+
+
+def review_request(record, action, org):
+    label = f"REQ-{record:04d}"
+    target = f"/manage?org={org}" if g.user["is_admin"] else "/manage"
+    tab = request.form.get("back")
+    if g.user["is_admin"] and tab in ("overview", "requests"):
+        target = f"/admin?tab={tab}"
+    target += f"&focus={record}" if "?" in target else f"?focus={record}"
+    try:
+        check_participant("help_requests", record)
+        if action == "fulfill":
+            if not fulfill_request(g.db, record, g.user["id"], org):
+                raise ValueError("Handover unavailable. Check the current status and physical stock.")
+            message = "Handover confirmed. Stock updated."
+        else:
+            with write_transaction(g.db):
+                current = g.db.execute("""SELECT h.*,f.kits_available FROM help_requests h
+                    JOIN kits k ON k.id=h.kit_id JOIN free_kits f ON f.kit_id=k.id
+                    WHERE h.id=? AND k.organization_id=?""", (record,org)).fetchone()
+                if not current:
+                    abort(403)
+                expected = "approved" if action == "dispatch" else "pending"
+                if current["status"] != expected or current["dispatched"]:
+                    raise ValueError("This request has already changed. Review its latest status.")
+                if action == "dispatch":
+                    physical = g.db.execute("SELECT kits_available FROM kit_capacity WHERE kit_id=?",
+                                            (current["kit_id"],)).fetchone()[0]
+                    if physical < current["quantity"]:
+                        raise ValueError("Insufficient stock for delivery. Replenish supplies first.")
+                    g.db.execute("UPDATE help_requests SET dispatched=CURRENT_TIMESTAMP WHERE id=?", (record,))
+                    message = "Out for delivery. Confirm handover when the recipient gets the kit."
+                elif action == "approve":
+                    if current["quantity"] > current["kits_available"]:
+                        raise ValueError(f"Only {current['kits_available']} kits available. Request still pending.")
+                    g.db.execute("UPDATE help_requests SET status='approved', approved_at=CURRENT_TIMESTAMP WHERE id=?", (record,))
+                    message = f"Approved. Kits reserved: {current['quantity']}."
+                else:
+                    g.db.execute("UPDATE help_requests SET status='declined', declined_at=CURRENT_TIMESTAMP WHERE id=?", (record,))
+                    message = "Declined. The member can see this in My Activity."
+        flash(f"{label} · {message}")
+    except ValueError as error:
+        flash(f"{label} · {error}", "error")
+    return redirect(target,303)
 
 
 initialize()

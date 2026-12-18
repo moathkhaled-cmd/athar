@@ -27,7 +27,7 @@
 {% for category, message in get_flashed_messages(with_categories=true) %}
 <div role="status" class="notice {{ category }}">{{ message }} <button aria-label="Dismiss" data-dismiss>×</button></div>
 {% endfor %}
-<main>{% block body %}{% endblock %}</main>
+<main data-focus="{{ request.args.get('focus')|int or '' }}">{% block body %}{% endblock %}</main>
 <dialog id="how"><button class="x" aria-label="Close" data-close>×</button><h2>How it works</h2>
 <p>Choose an appeal and offer supplies, or reserve a place at a hospital blood drive.</p>
 <p>To ask for help, select a charity’s kit and enter the quantity you need. You, the charity and ATHAR administrators can view the request.</p>

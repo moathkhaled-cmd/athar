@@ -26,6 +26,14 @@ def field(key):
     return request.form.get(key, "").strip()
 
 
+def check_open_activity(user_id):
+    pending = g.db.execute("""SELECT 1 FROM help_requests WHERE user_id=? AND status IN ('pending','approved')
+        UNION ALL SELECT 1 FROM responses WHERE user_id=? AND status='offered' LIMIT 1""",
+        (user_id,user_id)).fetchone()
+    if pending:
+        raise ValueError("Resolve this member’s open requests and donation offers before removal or promotion.")
+
+
 def update_user(action):
     user_id = request.form.get("id", type=int)
     user = g.db.execute("SELECT * FROM users WHERE id=? AND removed=0", (user_id,)).fetchone()
@@ -41,6 +49,7 @@ def update_user(action):
     if action == "remove":
         if field("confirmation") != user["email"]:
             raise ValueError("Type the account email to confirm removal.")
+        check_open_activity(user_id)
         # Preserve foreign keys and completed stock movements, clearing personal details.
         g.db.execute("""UPDATE users SET name='Former member', email=?, password_hash=NULL,
             phone=NULL,city=NULL,organization_id=NULL,totp=NULL,setup_key=NULL,backup=NULL,
@@ -81,6 +90,12 @@ def update_user(action):
         organization = org["id"]
     if own_account and not admin:
         raise ValueError("You cannot remove your own administrator role.")
+    if (admin or organization) and not (user["organization_id"] or user["is_admin"]):
+        check_open_activity(user_id)
+        if g.db.execute("""SELECT 1 FROM responses r JOIN posts p ON r.post_id=p.id
+                WHERE r.user_id=? AND r.status='booked' AND r.attended_at IS NULL AND p.closed=0""",
+                (user_id,)).fetchone():
+            raise ValueError("Complete or cancel the member’s booking before promotion.")
     permissions = [int(key in request.form) for key in ("can_offer","can_request","can_book")]
     g.db.execute("""UPDATE users SET name=?,email=?,city=?,phone=?,is_admin=?,organization_id=?,
                  can_offer=?,can_request=?,can_book=?,session_version=session_version+1 WHERE id=?""",
@@ -137,7 +152,7 @@ def admin_panel():
         FROM responses r JOIN posts p ON p.id=r.post_id JOIN users u ON u.id=r.user_id
         JOIN organizations o ON o.id=p.organization_id ORDER BY r.id DESC""")
     requests = records("""SELECT h.id,u.name,k.name AS item,k.organization_id,o.name AS organization,
-        h.quantity,CASE WHEN h.dispatched IS NOT NULL AND h.status='approved'
+        h.quantity,(SELECT kits_available FROM free_kits WHERE kit_id=h.kit_id) AS remaining,CASE WHEN h.dispatched IS NOT NULL AND h.status='approved'
         THEN 'out for delivery' ELSE h.status END AS stage
         FROM help_requests h JOIN users u ON u.id=h.user_id JOIN kits k ON k.id=h.kit_id
         JOIN organizations o ON o.id=k.organization_id ORDER BY h.id DESC""")

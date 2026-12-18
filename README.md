@@ -76,3 +76,9 @@ For optional local model routing, set ATHAR_MODEL to an installed model name bef
 6. Select a row in Orders or Requests to open its organization and update progress. Recording a receipt adds stock. Confirming handover subtracts the kit contents.
 
 Run `python test_admin.py` to verify the permissions and main workflows on a temporary database.
+
+## Approval and handover
+
+On Overview or Requests, use Approve to reserve supplies. The dashboard highlights the request, updates the counts and shows the next actions. If a kit needs one calculator, approving ten kits leaves ten fewer calculators available to every kit at that charity. The free_kits view subtracts reservations from physical stock. Confirm handover only after the member receives the items. This converts the reservation to a stock deduction. Use Out for delivery first for deliveries, or confirm directly for collection.
+
+The server checks the request status inside a SQLite write transaction. A second reviewer cannot approve the same request again. If supplies are insufficient, the request stays pending. Refresh the dashboard after supplies arrive. Members can refresh My Activity to see the new status. Resolve open requests and offers before removing or promoting an account.

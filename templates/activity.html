@@ -15,6 +15,7 @@
 {% elif r.status=='approved' %}{{ 'Out for delivery' if r.dispatched else 'Approved' }} · {{ r.charity }} will confirm the handover.
 {% else %}{{ r.status|capitalize }}{% endif %}</p>
 {% if r.status=='declined' %}{{ timeline([('Submitted',r.requested_at),('Declined',r.declined_at or true)]) }}
+{% elif r.fulfilled_at and not r.dispatched %}{{ timeline([('Submitted',r.requested_at),('Approved',r.approved_at or true),('Handed over directly',r.fulfilled_at)]) }}
 {% else %}{{ timeline([('Submitted',r.requested_at),('Approved',r.approved_at or r.status in ['approved','fulfilled']),('Out for delivery',r.dispatched),('Handed over',r.fulfilled_at)]) }}{% endif %}
 {{ location(r) }}</article>{% else %}<p><a href="/help">Request help</a></p>{% endfor %}
 {% endif %}

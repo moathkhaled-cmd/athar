@@ -56,6 +56,7 @@ view.addEventListener("click", event => {
   navigate(link.getAttribute("href"));
 });
 view.addEventListener("submit", event => {
+  if (event.defaultPrevented) return;
   event.preventDefault();
   const form = event.target;
   const data = new FormData(form, event.submitter);

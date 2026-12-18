@@ -27,6 +27,24 @@ def upgrade(db):
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {definition}")
 
 
+    # Physical inventory changes at handover. Until then, approved kits reserve
+    # each component, including components shared by different kit designs.
+    db.execute("""CREATE VIEW IF NOT EXISTS free_kits AS
+        WITH reserved AS (
+            SELECT k.organization_id, r.item_id, SUM(h.quantity*r.quantity_per_kit) AS held
+            FROM help_requests h JOIN kits k ON k.id=h.kit_id
+            JOIN kit_requirements r ON r.kit_id=k.id
+            WHERE h.status='approved' GROUP BY k.organization_id,r.item_id
+        )
+        SELECT k.id AS kit_id, MAX(0, MIN(
+            (COALESCE(s.available,0)-COALESCE(v.held,0))/r.quantity_per_kit
+        )) AS kits_available
+        FROM kits k JOIN kit_requirements r ON r.kit_id=k.id
+        LEFT JOIN item_stock s ON s.organization_id=k.organization_id AND s.item_id=r.item_id
+        LEFT JOIN reserved v ON v.organization_id=k.organization_id AND v.item_id=r.item_id
+        GROUP BY k.id""")
+
+
 def pakistan_phone(value):
     digits = re.sub(r"[ ()-]", "", value)
     match = re.fullmatch(r"(?:0|\+92|0092|92)(3[0-9]{9})", digits)

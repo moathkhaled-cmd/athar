@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Administration{% endblock %}
-{% block body %}
+{% block body %}{% from 'review.html' import actions %}
 {% set charities = organizations|selectattr('kind','equalto','charity')|list %}
 {% set active = users|rejectattr('blocked')|list %}
 {% set waiting = requests|selectattr('stage','equalto','pending')|list %}
@@ -12,10 +12,12 @@
 {% set is_order = category=='order' %}
 {% if records %}<p>{{ 'Select an order to update pickup, receipt or attendance.' if is_order else 'Select a request to review details, approve, decline or confirm delivery.' }}</p>{% endif %}
 {% for r in records %}
-<a class="task" href="/manage?org={{ r.organization_id }}#{{ category }}-{{ r.id }}" data-search>
+{% if not is_order %}<div class="review-row" id="request-{{ r.id }}" data-search>{% endif %}
+<a class="task" href="/manage?org={{ r.organization_id }}#{{ category }}-{{ r.id }}" {% if is_order %}data-search{% endif %}>
 <i class="bi bi-{{ 'heart-pulse' if r.kind=='blood_drive' else ('box-seam' if is_order else 'inbox') }}"></i>
 <div><strong>{{ r.item }}</strong><small>{{ ('DRV' if r.kind=='blood_drive' else 'DON') if is_order else 'REQ' }}-{{ '%04d'|format(r.id) }} · {{ r.name }} · {{ r.organization }}</small></div>
 <span>× {{ r.quantity }}</span><span class="pill {{ r.stage|replace(' ','-') }}">{{ r.stage|capitalize }}</span><i class="bi bi-chevron-right"></i></a>
+{% if not is_order %}{{ actions(r,r.organization_id,tab) }}</div>{% endif %}
 {% else %}<p>Nothing to review.</p>{% endfor %}
 {% endmacro %}
 <div class="dashboard">
@@ -42,7 +44,9 @@
 {% set percentage=(100*(received|length)/(donations|length or 1))|round|int %}
 <div class="outcomes"><div class="ring" style="--share:{{ percentage }}%"><b>{{ percentage }}%</b></div>
 <div><strong>{{ received|length }} of {{ donations|length }} received</strong><p>{{ received|sum(attribute='quantity') }} items collected</p><small>Includes opening stock</small></div></div></section></div>
-<section class="panel"><div class="heading"><h3>Awaiting review</h3><a href="/admin?tab=requests">All requests</a></div>{{ list_records(waiting[:5],'request') }}</section>
+<section class="panel"><div class="heading"><h3>Awaiting review ({{ waiting|length }})</h3><a href="/admin?tab=requests">All requests</a></div>{% set focus=request.args.get('focus')|int %}
+{% if focus %}{% for r in requests if r.id==focus and r not in waiting[:5] %}<h4>Last reviewed</h4>{{ list_records([r],'request') }}<h4>Pending queue</h4>{% endfor %}{% endif %}
+{{ list_records(waiting[:5],'request') }}</section>
 {% else %}
 <div class="searchline"><label><i class="bi bi-search"></i><input type="search" id="admin-search" placeholder="Search {{ tab }}" aria-label="Search {{ tab }}"></label><small id="matches" aria-live="polite"></small></div>
 {% if tab=='organizations' %}

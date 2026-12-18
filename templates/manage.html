@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}Manage{% endblock %}
-{% from 'track.html' import location %}{% block body %}
+{% from 'track.html' import location %}{% block body %}{% from 'review.html' import actions %}
 {% macro fields(id=0) %}{{ token() }}<input type="hidden" name="id" value="{{ id }}">{% endmacro %}
 {% macro submit(action,label) %}<button name="action" value="{{ action }}">{{ label }}</button>{% endmacro %}
 {% macro num(name,label,min=1) %}<label>{{ label }}<input name="{{ name }}" type="number" min="{{ min }}" max="100000" required></label>{% endmacro %}
 {% set charity = g.org.kind=='charity' %}
 <section class="page">{% if g.user.is_admin %}<p><a href="/admin">Back to dashboard</a> · <a href="/admin?tab=organizations">Change organization</a></p>{% endif %}<h2>{{ g.org.name }}</h2>
 {% if charity %}
-<section class="panel"><h3>Kit capacity</h3>
+<section class="panel"><h3>Kits available after reservations</h3>
 {% for k in kits %}<div class="row"><strong>{{ k.name }}</strong><b>{{ k.kits_available }} available</b><form method="post">{{ fields(k.id) }}{{ submit('retire','Retire kit') }}</form></div>{% endfor %}
 <details><summary>Stock by item</summary>{% for i in items %}<div class="row">{{ i.name }} <span>{{ i.available }} {{ i.unit }}</span></div>{% endfor %}</details>
 </section>
@@ -22,9 +22,7 @@
 {% for i in items %}<label>{{ i.name }}<input type="number" name="item_{{ i.id }}" min="1"></label>{% endfor %}{{ submit('kit','Create kit') }}</form></details></section>
 <section class="panel"><h3>Private requests</h3>
 {% for r in requests %}<div class="row" id="request-{{ r.id }}"><div>REQ-{{ '%04d'|format(r.id) }} · {{ r.person }} · {{ r.quantity }} × {{ r.kit }} · {{ 'Out for delivery' if r.dispatched and not r.fulfilled_at else r.status }}{{ location(r) }}</div>
-<form method="post" class="actions">{{ fields(r.id) }}
-{% if r.status=='pending' %}{{ submit('approve','Approve') }}{{ submit('decline','Decline') }}
-{% elif r.status=='approved' %}{% if not r.dispatched %}{{ submit('dispatch','Out for delivery') }}{% endif %}{{ submit('fulfill','Confirm handover') }}{% endif %}</form></div>
+{{ actions(r,g.org.id) }}</div>
 {% else %}<p>No requests yet.</p>{% endfor %}</section>
 {% else %}
 <section class="panel"><h3>New blood drive</h3><form method="post">{{ fields() }}<label>Title<input name="title" required></label><label>Venue<input name="venue" required></label>

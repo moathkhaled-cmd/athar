@@ -1,0 +1,18 @@
+{% macro actions(r, org, back='') %}
+{% set stage = r.stage or r.status %}
+{% if stage in ['pending','approved','out for delivery'] %}
+<form class="review-actions" method="post" action="/manage?org={{ org }}">
+<input type="hidden" name="token" value="{{ g.token }}">
+<input type="hidden" name="id" value="{{ r.id }}">
+<input type="hidden" name="back" value="{{ back }}">
+{% if stage=='pending' %}
+<span>{{ r.remaining }} available{% if r.remaining < r.quantity %} · Waiting for supplies{% endif %}</span>
+<button class="green" name="action" value="approve" {% if r.remaining < r.quantity %}disabled{% endif %}>Approve</button>
+<button class="secondary" name="action" value="decline">Decline</button>
+{% else %}
+{% if not r.dispatched and stage=='approved' %}<button name="action" value="dispatch">Out for delivery</button>{% endif %}
+<button class="green" name="action" value="fulfill">Confirm handover</button>
+{% endif %}
+</form>
+{% endif %}
+{% endmacro %}

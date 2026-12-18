@@ -77,3 +77,30 @@ assert b'test@example.test' not in admin.get('/admin?tab=users').data
 for action in ['approve','dispatch','fulfill']:
     send(admin,'/manage?org=1',action=action,id=1)
 print('admin passed')
+# Dashboard controls must remain on the selected record after approval.
+def rejected(actor, path, **fields):
+    with actor.session_transaction() as state:
+        fields['token'] = state['token']
+    response = actor.post(path, data=fields, follow_redirects=True)
+    assert b'notice error' in response.data
+    return response.data
+
+noor = login('noor')
+send(noor, '/help', kit=1, quantity=44, **contact)
+send(noor, '/help', kit=3, quantity=26, **contact)
+send(noor, '/help', kit=4, quantity=1, **contact)
+overview = send(admin, '/manage?org=1', action='approve', id=2, back='overview')
+assert b'REQ-0002' in overview and b'data-focus="2"' in overview and b'Kits reserved' in overview
+assert b'Approved' in noor.get('/activity?view=requests').data
+assert b'already changed' in rejected(admin, '/manage?org=1', action='approve', id=2, back='requests')
+assert b'Only 25 kits' in rejected(admin, '/manage?org=1', action='approve', id=3)
+assert b'Only 0 kits' in rejected(admin, '/manage?org=3', action='approve', id=4)
+assert b'open requests' in rejected(admin, '/admin', action='remove', id=2, confirmation='noor@example.test')
+assert b'open requests' in rejected(admin, '/admin', action='edit', id=2, name='Noor', email='noor@example.test', role='1')
+send(admin,'/manage?org=1',action='dispatch',id=2,back='requests')
+assert b'Out for delivery' in noor.get('/activity').data
+send(admin,'/manage?org=1',action='fulfill',id=2,back='requests')
+rejected(admin,'/manage?org=1',action='fulfill',id=2)
+send(admin,'/manage?org=1',action='decline',id=3,back='requests')
+assert b'Declined' in noor.get('/activity').data
+print('Dashboard, shared stock and conflicting actions passed')

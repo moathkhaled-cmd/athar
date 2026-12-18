@@ -30,7 +30,7 @@ if (kit) {
     const info = kit.selectedOptions[0].dataset;
     document.querySelector("#contents").textContent = info.contents;
     const stock = Number(info.stock);
-    document.querySelector("#availability").textContent = stock + " kits in stock. " +
+    document.querySelector("#availability").textContent = stock + " kits available after reservations. " +
       (stock < quantity.valueAsNumber ? "You can still request help, but delivery will need more supplies."
                                       : "The charity reviews each request before delivery.");
   }
@@ -162,4 +162,36 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
   }
 }
 
+// Keep the reviewed record in view after the server commits the change.
+const focusId = document.querySelector("main")?.dataset.focus;
+const reviewed = document.getElementById("request-" + focusId);
+if (reviewed) {
+  const notice = document.querySelector(".notice");
+  if (notice) reviewed.prepend(notice);
+  reviewed.classList.add("reviewed");
+  reviewed.tabIndex = -1;
+  reviewed.focus({preventScroll:true});
+  reviewed.scrollIntoView({block:"center"});
+}
+for (const form of document.querySelectorAll(".review-actions")) {
+  form.onsubmit = event => {
+    if (form.getAttribute("aria-busy") === "true") {
+      event.preventDefault();
+      return;
+    }
+    const button = event.submitter;
+    if (!button) return;
+    if (button.value === "decline" && !confirm("Decline this request?")) {
+      event.preventDefault();
+      return;
+    }
+    form.setAttribute("aria-busy", "true");
+    button.textContent = button.value === "approve" ? "Approving…" : "Saving…";
+  };
+}
+window.onpageshow = event => {
+  if (event.persisted && document.querySelector(".review-actions, .reviewed, .dashboard")) {
+    location.reload();
+  }
+};
 })();

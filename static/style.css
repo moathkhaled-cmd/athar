@@ -194,3 +194,20 @@ dialog{max-height:92dvh;overflow:auto}
 .person button,.person .pill{grid-column:2}
 .edit .pair{grid-template-columns:1fr}
 }
+.review-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin:0;max-width:100%}
+.review-row .review-actions{padding:0 6px 16px}
+.review-actions span{font-size:14px;color:#496252;margin-right:auto}
+.review-actions[aria-busy=true]{pointer-events:none;opacity:.7}
+.reviewed{outline:2px solid #80ab76;border-radius:12px;padding:12px;scroll-margin:165px 0 72px}
+.reviewed .notice{width:100%;border-radius:9px;padding:12px 16px;margin-bottom:10px}
+.reviewed .notice.error{background:#ffefea;color:#8c3029}
+.reviewed .task{border-top:0}
+@media(prefers-reduced-motion:no-preference){
+.reviewed{animation:reviewPulse .8s ease-out}
+@keyframes reviewPulse{from{background:#dfefd8}to{background:transparent}}
+}
+@media(max-width:600px){
+.review-actions span{width:100%}
+.review-actions button{flex:1;padding:10px}
+.reviewed{padding:9px}
+}
