@@ -211,3 +211,17 @@ dialog{max-height:92dvh;overflow:auto}
 .review-actions button{flex:1;padding:10px}
 .reviewed{padding:9px}
 }
+#bell{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font-size:21px}
+#bell:hover,#bell:focus-visible{background:#334961}
+#bell span{position:absolute;top:-2px;right:-5px;min-width:19px;padding:1px 5px;background:#c4e2a7;color:#142632;border-radius:14px;font-size:12px;font-weight:800;text-align:center}
+#alert-toast{position:fixed;z-index:15;bottom:90px;right:4%;max-width:92%;background:#162536;color:white;border-left:5px solid #b6da95;padding:16px 20px;border-radius:12px;box-shadow:0 8px 34px #13243530;animation:enter .25s}
+.inbox-entry{display:flex;align-items:center;gap:15px;padding:16px 12px;border-radius:12px;color:var(--ink);text-decoration:none;margin:4px 0}
+.inbox-entry.unread{background:#edf5e9}
+.inbox-entry:hover{background:#e5edf4}
+.inbox-entry small{display:block;color:#526371;margin-top:4px}
+.inbox-entry i{font-size:22px}
+.inbox-entry b{margin-left:auto;color:var(--green);font-size:13px}
+.tracking,.task{scroll-margin-top:160px}
+.tracking:target,.task:target,.tracking.focused,.task.focused{outline:2px solid #63975c}
+@media(max-width:520px){.account .profile{font-size:0}.account .profile i{font-size:20px}.account{gap:9px}#bell{width:33px}}
+@media(prefers-reduced-motion:reduce){#alert-toast{animation:none}}

@@ -81,4 +81,12 @@ Run `python test_admin.py` to verify the permissions and main workflows on a tem
 
 On Overview or Requests, use Approve to reserve supplies. The dashboard highlights the request, updates the counts and shows the next actions. If a kit needs one calculator, approving ten kits leaves ten fewer calculators available to every kit at that charity. The free_kits view subtracts reservations from physical stock. Confirm handover only after the member receives the items. This converts the reservation to a stock deduction. Use Out for delivery first for deliveries, or confirm directly for collection.
 
-The server checks the request status inside a SQLite write transaction. A second reviewer cannot approve the same request again. If supplies are insufficient, the request stays pending. Refresh the dashboard after supplies arrive. Members can refresh My Activity to see the new status. Resolve open requests and offers before removing or promoting an account.
+The server checks the request status inside a SQLite write transaction. A second reviewer cannot approve the same request again. If supplies are insufficient, the request stays pending. Refresh the dashboard after supplies arrive. My Activity updates automatically while the tab is visible. Resolve open requests and offers before removing or promoting an account.
+
+## Live updates and notifications
+
+Use the Flask app for shared testing. Sign in as a member in one browser and an administrator in another browser or a private window. Submit a request, leave My Activity visible and approve it from the dashboard. The member timeline updates within a polling cycle, normally four seconds. Returning to a hidden tab checks immediately.
+
+SQLite triggers in notifications.py save alerts for the member, assigned organization and admins when a request, donation or booking changes. The bell shows an unread count. Notifications lists the latest 50 entries with tracking links. Mark all as read only affects that account through the last update shown. Events start when this feature is installed. Alerts stay inside ATHAR.
+
+The static browser demo uses a separate database per tab. Switch roles within the same demo tab to see saved alerts. Cross-browser updates need the shared Flask server.

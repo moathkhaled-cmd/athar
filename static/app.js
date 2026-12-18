@@ -95,6 +95,7 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
     };
   }
 
+  function connectMaps() {
   for (const button of document.querySelectorAll(".showmap")) {
     button.onclick = () => {
       const existing = button.nextElementSibling;
@@ -112,6 +113,70 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
       button.after(map);
       button.textContent = "Hide map";
     };
+  }
+
+  }
+  connectMaps();
+  const bell = document.getElementById("bell");
+  if (bell && !document.getElementById("view")) {
+    const badge = bell.querySelector("span");
+    const toast = document.getElementById("alert-toast");
+    const csrf = document.querySelector(".account input[name=token]").value;
+    let busy = false;
+    let timeout;
+    function showAlert(message) {
+      toast.textContent = message;
+      toast.hidden = false;
+      clearTimeout(timeout);
+      timeout = setTimeout(() => toast.hidden = true, 6500);
+    }
+    async function checkUpdates() {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const query = new URLSearchParams({
+          since: bell.dataset.latest, unread: bell.dataset.unread, page: bell.dataset.page,
+          view: new URLSearchParams(location.search).get("view") || "all"
+        });
+        const response = await fetch("/live?" + query, {
+          headers: {"X-Athar": csrf}, cache: "no-store", signal: AbortSignal.timeout(10000)
+        });
+        if (response.status === 401) {
+          clearInterval(timer);
+          location.replace("/signin");
+          return;
+        }
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (data.activity) {
+          const list = document.getElementById("activity-list");
+          const fragment = document.createElement("template");
+          fragment.innerHTML = data.activity;
+          // Keep an expanded map when its timeline changes.
+          for (const card of fragment.content.querySelectorAll("article")) {
+            const contact = document.getElementById(card.id)?.querySelector(".contact");
+            if (contact) card.querySelector(".contact")?.replaceWith(contact);
+          }
+          list.replaceChildren(fragment.content);
+          connectMaps();
+        }
+        if (data.inbox) document.getElementById("inbox").innerHTML = data.inbox;
+        if (data.message) showAlert(data.message);
+        bell.dataset.latest = data.latest;
+        bell.dataset.unread = data.unread;
+        badge.hidden = !data.unread;
+        badge.textContent = data.unread;
+        bell.setAttribute("aria-label", "Notifications, " + data.unread + " unread");
+        bell.title = "Notifications";
+      } catch {
+        bell.title = "Updates paused. Retrying automatically.";
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = setInterval(checkUpdates, 4000);
+    document.addEventListener("visibilitychange", checkUpdates);
+    window.addEventListener("pageshow", checkUpdates);
   }
 
   const question = document.getElementById("question");

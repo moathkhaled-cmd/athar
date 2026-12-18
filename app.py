@@ -8,6 +8,7 @@ from datetime import datetime
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "vendor"))
+import notifications
 from accounts import account, contact, upgrade
 from guide import answer
 from admin import admin_panel, create_admin
@@ -60,10 +61,14 @@ def load_account():
                             FROM users u LEFT JOIN organizations o ON o.id=u.organization_id
                             WHERE u.id=? AND u.blocked=0 AND u.removed=0 AND u.session_version=?""",
                             (session.get("user"),session.get("version",0))).fetchone()
+    if request.endpoint == "live" and (not g.user or request.headers.get("X-Athar") != session.get("token")):
+        abort(401)
     if session.get("user") and not g.user:
         session.clear()
         flash("Sign in again to continue.", "error")
         return redirect("/signin",303)
+    if g.user:
+        g.alerts = notifications.summary()
     g.token = session.setdefault("token", secrets.token_hex(24))
     if request.method == "POST" and request.form.get("token") != g.token:
         abort(400, "Please refresh this page and try again.")
@@ -206,9 +211,41 @@ def activity():
         return redirect("/signin?next=/activity")
     if g.user["kind"]:
         return redirect("/manage")
-    return render_template("activity.html",
+    return render_template("activity.html", **activity_data())
+
+
+def activity_data():
+    return dict(
         requests=rows(REQUESTS + "WHERE h.user_id=? ORDER BY h.id DESC", g.user["id"]),
         responses=rows(RESPONSES + "WHERE r.user_id=? ORDER BY r.id DESC", g.user["id"]))
+
+
+@app.route("/notifications", methods=["GET","POST"])
+def notification_center():
+    if not g.user:
+        return redirect("/signin")
+    if request.method == "POST":
+        through = request.form.get("through", 0, type=int)
+        g.db.execute("UPDATE notifications SET seen=1 WHERE recipient=? AND id<=?",
+                     (g.user["id"], min(through, g.alerts["latest"])))
+        return redirect("/notifications", 303)
+    return render_template("notifications.html", entries=notifications.inbox())
+
+
+@app.get("/live")
+def live():
+    result = dict(g.alerts)
+    if result["latest"] != request.args.get("since", type=int):
+        event = g.db.execute("SELECT * FROM notifications WHERE recipient=? AND id=?",
+                             (g.user["id"], result["latest"])).fetchone()
+        if event:
+            result["message"] = f"{event['kind']}-{event['record_id']:04d} · {event['message']}"
+        if request.args.get("page") == "/activity" and not g.user["kind"]:
+            result["activity"] = render_template("activity_list.html", **activity_data())
+    if request.args.get("page")=="/notifications" and (
+            "message" in result or result["unread"] != request.args.get("unread",type=int)):
+        result["inbox"] = render_template("inbox.html", entries=notifications.inbox())
+    return result, 200, {"Cache-Control": "private, no-store"}
 
 
 @app.route("/manage", methods=["GET", "POST"])
@@ -376,6 +413,7 @@ initialize()
 db = connect()
 with write_transaction(db):
     upgrade(db)
+    notifications.install(db)
     create_admin(db, DB.with_suffix(".admin.txt"))
 db.close()
 if __name__ == "__main__":

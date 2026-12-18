@@ -9,6 +9,16 @@ erDiagram
     Organizations ||--o{ Kits : defines
     Items o|--o{ Posts : requested_in
     Posts ||--o{ Responses : receives
+    Users ||--o{ Notifications : receives
+    Notifications {
+        int id PK
+        int recipient FK
+        string kind
+        int record_id
+        string message
+        string created
+        int seen
+    }
     Users ||--o{ Responses : submits
     Users ||--o{ HelpRequests : makes
     Kits ||--o{ HelpRequests : requested_as
@@ -145,3 +155,5 @@ This is the first logical design. Field types are generic until the course datab
 ## How access works
 
 The app adds access fields through accounts.upgrade when opening the database. An administrator has is_admin set to 1. Otherwise an organization link gives the user that organization's staff role. Members have no organization and use three permission flags. When an administrator changes an account, session_version increases. On the next request the app rejects an older session. Removing an account clears its personal details and keeps its ID so the stock history still works.
+
+Notifications belong to one recipient each. REQ points to a help request. DON and DRV point to responses. Each person has a separate read flag.

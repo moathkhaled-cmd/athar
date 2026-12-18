@@ -50,6 +50,7 @@ def update_user(action):
         if field("confirmation") != user["email"]:
             raise ValueError("Type the account email to confirm removal.")
         check_open_activity(user_id)
+        g.db.execute("DELETE FROM notifications WHERE recipient=?", (user_id,))
         # Preserve foreign keys and completed stock movements, clearing personal details.
         g.db.execute("""UPDATE users SET name='Former member', email=?, password_hash=NULL,
             phone=NULL,city=NULL,organization_id=NULL,totp=NULL,setup_key=NULL,backup=NULL,
@@ -96,6 +97,8 @@ def update_user(action):
                 WHERE r.user_id=? AND r.status='booked' AND r.attended_at IS NULL AND p.closed=0""",
                 (user_id,)).fetchone():
             raise ValueError("Complete or cancel the member’s booking before promotion.")
+    if organization != user["organization_id"] or admin != user["is_admin"]:
+        g.db.execute("DELETE FROM notifications WHERE recipient=?", (user_id,))
     permissions = [int(key in request.form) for key in ("can_offer","can_request","can_book")]
     g.db.execute("""UPDATE users SET name=?,email=?,city=?,phone=?,is_admin=?,organization_id=?,
                  can_offer=?,can_request=?,can_book=?,session_version=session_version+1 WHERE id=?""",

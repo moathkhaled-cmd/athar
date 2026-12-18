@@ -13,7 +13,7 @@
 {% if records %}<p>{{ 'Select an order to update pickup, receipt or attendance.' if is_order else 'Select a request to review details, approve, decline or confirm delivery.' }}</p>{% endif %}
 {% for r in records %}
 {% if not is_order %}<div class="review-row" id="request-{{ r.id }}" data-search>{% endif %}
-<a class="task" href="/manage?org={{ r.organization_id }}#{{ category }}-{{ r.id }}" {% if is_order %}data-search{% endif %}>
+<a class="task" href="/manage?org={{ r.organization_id }}#{{ category }}-{{ r.id }}" {% if is_order %}id="order-{{ r.id }}" data-search{% endif %}>
 <i class="bi bi-{{ 'heart-pulse' if r.kind=='blood_drive' else ('box-seam' if is_order else 'inbox') }}"></i>
 <div><strong>{{ r.item }}</strong><small>{{ ('DRV' if r.kind=='blood_drive' else 'DON') if is_order else 'REQ' }}-{{ '%04d'|format(r.id) }} · {{ r.name }} · {{ r.organization }}</small></div>
 <span>× {{ r.quantity }}</span><span class="pill {{ r.stage|replace(' ','-') }}">{{ r.stage|capitalize }}</span><i class="bi bi-chevron-right"></i></a>

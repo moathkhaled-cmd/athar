@@ -104,3 +104,35 @@ rejected(admin,'/manage?org=1',action='fulfill',id=2)
 send(admin,'/manage?org=1',action='decline',id=3,back='requests')
 assert b'Declined' in noor.get('/activity').data
 print('Dashboard, shared stock and conflicting actions passed')
+
+def live(actor, since=0):
+    with actor.session_transaction() as state:
+        token = state['token']
+    response = actor.get('/live?page=/activity&since=' + str(since), headers={'X-Athar':token})
+    assert response.status_code == 200
+    return response.get_json()
+
+sami = login('sami')
+west = login('westside')
+west_before = live(west)
+before = live(admin)
+assert live(sami)['unread'] == 0
+assert sami.get('/live').status_code == 401
+send(sami, '/help', kit=3, quantity=1, **contact)
+pending = live(sami)
+assert live(admin)['unread'] == before['unread'] + 1
+assert live(west) == west_before
+assert 'Pending review' in pending['activity']
+send(admin, '/manage?org=1', action='approve', id=5, back='requests')
+approved = live(sami, pending['latest'])
+assert 'Request approved' in approved['message'] and 'Pending review' not in approved['activity']
+assert 'activity' not in live(sami, approved['latest'])
+rejected(admin, '/manage?org=1', action='approve', id=5)
+assert live(sami)['latest'] == approved['latest']
+send(sami, '/notifications', through=pending['latest'])
+assert live(sami)['unread'] == 1
+send(sami, '/notifications', through=approved['latest'])
+assert live(sami)['unread'] == 0
+assert live(admin)['unread'] == before['unread'] + 2
+assert b'REQ-0005' not in noor.get('/notifications').data
+print('Live updates, event isolation and unread counts passed')

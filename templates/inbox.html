@@ -1,0 +1,14 @@
+{% macro token() %}<input type="hidden" name="token" value="{{ g.token }}">{% endmacro %}
+<div class="heading"><h2>Notifications</h2>
+<form action="/notifications" method="post">{{ token() }}
+<input type="hidden" name="through" value="{{ g.alerts.latest }}">
+<button class="secondary" {% if not g.alerts.unread %}disabled{% endif %}>Mark all as read</button></form></div>
+<p>Latest 50 updates · Times in UTC</p>
+<div class="panel">
+{% for n in entries %}
+<a class="inbox-entry {{ 'unread' if not n.seen }}" href="{{ n.url }}">
+<i class="bi bi-{{ 'inbox' if n.kind=='REQ' else ('heart-pulse' if n.kind=='DRV' else 'box-seam') }}"></i>
+<div><strong>{{ n.message }}</strong><small>{{ n.kind }}-{{ '%04d'|format(n.record_id) }} · {{ n.created }}</small></div>
+{% if not n.seen %}<b>New</b>{% endif %}</a>
+{% else %}<p>No notifications yet. New requests, donations and status changes will appear here.</p>{% endfor %}
+</div>
