@@ -90,3 +90,5 @@ Use the Flask app for shared testing. Sign in as a member in one browser and an 
 SQLite triggers in notifications.py save alerts for the member, assigned organization and admins when a request, donation or booking changes. The bell shows an unread count. Notifications lists the latest 50 entries with tracking links. Mark all as read only affects that account through the last update shown. Events start when this feature is installed. Alerts stay inside ATHAR.
 
 The static browser demo uses a separate database per tab. Switch roles within the same demo tab to see saved alerts. Cross-browser updates need the shared Flask server.
+
+On the shared Flask server, the admin Overview, Requests and Orders tabs check for changes every four seconds while visible. The Live badge changes to Reconnecting if a check fails. New offers count toward donation orders immediately. Items collected increases only when staff confirm receipt. The percentage is received orders divided by all goods orders, including opening stock.

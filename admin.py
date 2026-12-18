@@ -137,6 +137,29 @@ def admin_panel():
             target = "/admin?tab=organizations" if action=="charity" else target
         return redirect(target,303)
 
+    tab = request.args.get("tab","overview")
+    if tab not in ("overview","users","organizations","orders","requests"):
+        abort(404)
+    version = dashboard_version(tab)
+    return render_template("admin.html", tab=tab, version=version, **dashboard_data())
+
+
+def dashboard_version(tab):
+    # Notifications cover requests, donations and bookings. The Overview
+    # also displays four totals that change without a notification.
+    if tab != "overview":
+        return str(g.alerts["latest"])
+    totals = g.db.execute("""SELECT COUNT(*), COALESCE(SUM(blocked),0),
+        (SELECT COUNT(*) FROM organizations WHERE kind='charity'),
+        (SELECT COUNT(*) FROM kits WHERE active=1)
+        FROM users WHERE removed=0""").fetchone()
+    return "-".join(map(str, [g.alerts["latest"], *totals]))
+
+
+def dashboard_data():
+    if not g.user or not g.user["is_admin"]:
+        abort(403)
+
     def records(query):
         return g.db.execute(query).fetchall()
 
@@ -159,8 +182,4 @@ def admin_panel():
         THEN 'out for delivery' ELSE h.status END AS stage
         FROM help_requests h JOIN users u ON u.id=h.user_id JOIN kits k ON k.id=h.kit_id
         JOIN organizations o ON o.id=k.organization_id ORDER BY h.id DESC""")
-    tab = request.args.get("tab","overview")
-    if tab not in ("overview","users","organizations","orders","requests"):
-        abort(404)
-    return render_template("admin.html",tab=tab,users=users,organizations=organizations,
-                           orders=orders,requests=requests)
+    return dict(users=users, organizations=organizations, orders=orders, requests=requests)

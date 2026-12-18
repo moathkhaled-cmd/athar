@@ -136,3 +136,27 @@ assert live(sami)['unread'] == 0
 assert live(admin)['unread'] == before['unread'] + 2
 assert b'REQ-0005' not in noor.get('/notifications').data
 print('Live updates, event isolation and unread counts passed')
+
+# Verify live dashboard changes without navigating back to /admin.
+def dashboard(actor, tab, version=''):
+    with actor.session_transaction() as state:
+        token = state['token']
+    response = actor.get('/live', query_string=dict(page='/admin', tab=tab, version=version),
+                         headers={'X-Athar':token})
+    assert response.status_code == 200
+    return response.get_json()
+
+start = dashboard(admin, 'overview')
+assert 'dashboard' not in dashboard(admin, 'overview', start['version'])
+assert 'dashboard' not in dashboard(sami, 'overview')
+assert 'dashboard' not in dashboard(west, 'requests')
+send(sami, '/help', kit=2, quantity=1, **contact)
+updated = dashboard(admin, 'overview', start['version'])
+assert 'REQ-0006' in updated['dashboard']
+assert 'aria-label="pending" max="6" value="2"' in updated['dashboard']
+assert 'REQ-0006' in dashboard(admin, 'requests')['dashboard']
+send(sami, '/respond/6', action='offer', quantity=1, **contact)
+donated = dashboard(admin, 'overview', updated['version'])
+assert '5 of 6 received' in donated['dashboard'] and '--share:83%' in donated['dashboard']
+assert 'DON-0006' in dashboard(admin, 'orders')['dashboard']
+print('Live dashboard figures, charts, lists and access checks passed')

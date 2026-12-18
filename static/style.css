@@ -225,3 +225,6 @@ dialog{max-height:92dvh;overflow:auto}
 .tracking:target,.task:target,.tracking.focused,.task.focused{outline:2px solid #63975c}
 @media(max-width:520px){.account .profile{font-size:0}.account .profile i{font-size:20px}.account{gap:9px}#bell{width:33px}}
 @media(prefers-reduced-motion:reduce){#alert-toast{animation:none}}
+#dashboard-sync{display:inline-flex;align-items:center;gap:6px;margin-left:8px;background:var(--pale);color:var(--green);border-radius:20px;padding:4px 9px;font-size:11px;letter-spacing:.06em}
+#dashboard-sync:before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+#dashboard-sync.offline{background:#fff2cf;color:#745210}

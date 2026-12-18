@@ -130,6 +130,42 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
       clearTimeout(timeout);
       timeout = setTimeout(() => toast.hidden = true, 6500);
     }
+    const dashboard = document.getElementById("dashboard-data");
+    const sync = document.getElementById("dashboard-sync");
+    function syncStatus(online) {
+      if (!dashboard || !sync) return;
+      sync.hidden = false;
+      sync.textContent = online ? "Live" : "Reconnecting";
+      sync.classList.toggle("offline", !online);
+    }
+    function updateDashboard(data) {
+      if (dashboard.querySelector('[aria-busy="true"]')) return;
+      const fragment = document.createElement("template");
+      fragment.innerHTML = data.dashboard;
+      const selected = dashboard.querySelector(".reviewed");
+      const active = document.activeElement;
+      const row = active.closest(".review-row, .task[id]");
+      const action = active.closest("button")?.value;
+      if (selected) {
+        const next = fragment.content.getElementById(selected.id);
+        if (next) {
+          next.classList.add("reviewed");
+          next.tabIndex = -1;
+          const notice = selected.querySelector(".notice");
+          if (notice) next.prepend(notice);
+        }
+      }
+      dashboard.replaceChildren(fragment.content);
+      dashboard.dataset.version = data.version;
+      bindReviewActions(dashboard);
+      document.getElementById("admin-search")?.oninput();
+      if (row && !active.isConnected) {
+        const replacement = document.getElementById(row.id);
+        const control = action && replacement?.querySelector('button[value="' + action + '"]');
+        (control || replacement?.querySelector("a") || replacement)?.focus({preventScroll:true});
+      }
+    }
+
     async function checkUpdates() {
       if (busy || document.hidden) return;
       busy = true;
@@ -138,6 +174,11 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
           since: bell.dataset.latest, unread: bell.dataset.unread, page: bell.dataset.page,
           view: new URLSearchParams(location.search).get("view") || "all"
         });
+        if (dashboard) {
+          query.set("tab", dashboard.dataset.tab);
+          query.set("version", dashboard.dataset.version);
+          query.set("focus", document.querySelector("main").dataset.focus);
+        }
         const response = await fetch("/live?" + query, {
           headers: {"X-Athar": csrf}, cache: "no-store", signal: AbortSignal.timeout(10000)
         });
@@ -148,6 +189,7 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
         }
         if (!response.ok) throw Error();
         const data = await response.json();
+        if (dashboard && data.dashboard) updateDashboard(data);
         if (data.activity) {
           const list = document.getElementById("activity-list");
           const fragment = document.createElement("template");
@@ -167,8 +209,10 @@ for (const button of document.querySelectorAll("button[value=fulfill],button[val
         badge.hidden = !data.unread;
         badge.textContent = data.unread;
         bell.setAttribute("aria-label", "Notifications, " + data.unread + " unread");
+        syncStatus(true);
         bell.title = "Notifications";
       } catch {
+        syncStatus(false);
         bell.title = "Updates paused. Retrying automatically.";
       } finally {
         busy = false;
@@ -238,7 +282,8 @@ if (reviewed) {
   reviewed.focus({preventScroll:true});
   reviewed.scrollIntoView({block:"center"});
 }
-for (const form of document.querySelectorAll(".review-actions")) {
+function bindReviewActions(root) {
+for (const form of root.querySelectorAll(".review-actions")) {
   form.onsubmit = event => {
     if (form.getAttribute("aria-busy") === "true") {
       event.preventDefault();
@@ -254,6 +299,8 @@ for (const form of document.querySelectorAll(".review-actions")) {
     button.textContent = button.value === "approve" ? "Approving…" : "Saving…";
   };
 }
+}
+bindReviewActions(document);
 window.onpageshow = event => {
   if (event.persisted && document.querySelector(".review-actions, .reviewed, .dashboard")) {
     location.reload();

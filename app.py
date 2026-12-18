@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "vendor"))
 import notifications
 from accounts import account, contact, upgrade
 from guide import answer
-from admin import admin_panel, create_admin
+from admin import admin_panel, create_admin, dashboard_data, dashboard_version
 from flask import Flask, abort, flash, g, redirect, render_template, request, session
 from werkzeug.security import generate_password_hash
 from database.demo import book_drive, cancel_booking, fulfill_request, receive_offer, write_transaction
@@ -242,6 +242,13 @@ def live():
             result["message"] = f"{event['kind']}-{event['record_id']:04d} · {event['message']}"
         if request.args.get("page") == "/activity" and not g.user["kind"]:
             result["activity"] = render_template("activity_list.html", **activity_data())
+    tab = request.args.get("tab")
+    if (request.args.get("page") == "/admin" and g.user["is_admin"]
+            and tab in ("overview", "requests", "orders")):
+        version = dashboard_version(tab)
+        if version != request.args.get("version"):
+            result["dashboard"] = render_template("dashboard_data.html", tab=tab, **dashboard_data())
+            result["version"] = version
     if request.args.get("page")=="/notifications" and (
             "message" in result or result["unread"] != request.args.get("unread",type=int)):
         result["inbox"] = render_template("inbox.html", entries=notifications.inbox())
